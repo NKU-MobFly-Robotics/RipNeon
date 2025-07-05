@@ -80,6 +80,10 @@ public:
     float sensor_range_;
 private:
 
+    /* Timer */ 
+    void ShowMapCallback(const ros::TimerEvent &e);
+    void StatisticV(const ros::TimerEvent &e);
+
     /* read write */ 
     inline uint8_t EncodeVoxel(const uint8_t *c);
     inline void DecodeVoxel(const uint8_t &d, uint8_t *c);
@@ -110,8 +114,18 @@ private:
     inline void InitRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size);
     inline void ResetRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size);
 
+    inline std_msgs::ColorRGBA Getcolor(const double &z);
+
+
     ros::NodeHandle nh_, nh_private_;
-    ros::Publisher vox_pub_, debug_pub_;
+    ros::Publisher vox_pub_, pts_pub_, debug_pub_;
+    ros::Timer vis_timer_;
+
+
+    /* sensor param */
+    // p = s_r * (p' - s_t)
+    Eigen::Matrix3d sen_rot_;
+    Eigen::Vector3d sen_tra_;
 
     string voxel_path_;
     Eigen::Vector3d origin_, blockscale_, edgeblock_scale_, map_upbd_, map_lowbd_;
@@ -120,23 +134,36 @@ private:
     Eigen::Vector3d local_origin_, local_upbd_, local_scale_;
     Eigen::Vector3i local_block_num_, local_origin_idx_, local_up_idx_;
 
-    // map updating params
-    double pro_hit_;             //log(P(hit|occupied)/P(hit|free))
+    /* map updating params */
+    // double pro_hit_;             //log(P(hit|occupied)/P(hit|free))
     double pro_miss_;           //log(P(miss|occupied)/P(miss|free))
     double thr_max_, thr_min_, thr_occ_;
 
+    double max_range_;
     double resolution_; // voxel resolution
-    uint8_t vp_num_; // max number of points in one voxel
+    // uint8_t vp_num_; // max number of points in one voxel
 
     bool have_odom_;
     nav_msgs::Odometry odom_;
 
-    // points depth image
+    /* points depth image */
     RdImg ray_depth_img_;
     
 
-    // map info
+    /* map data */
     vector<shared_ptr<PV_Block>> PVBs_;
+
+
+    /* visualization */
+    vector<std_msgs::ColorRGBA> color_list_;
+    double colorhsize_;
+    double show_freq_;
+    bool show_vox_, show_pts_;
+
+    /* statistic */
+    bool stat_;
+    uint64_t stat_n_;
+    Eigen::Vector3d stat_upbd_, stat_lowbd_;
 
 };
 
@@ -344,5 +371,54 @@ inline void BlockPointMap::ResetRdImg(RdImg &img, const uint16_t &h_size, const 
     }
 }
 
+inline std_msgs::ColorRGBA BlockPointMap::Getcolor(const double &z){
+    std_msgs::ColorRGBA color;
+    double difz = z - origin_(2);
+    color.a = 1.0;
+    if(difz > map_upbd_(2)){
+        return color_list_.back();
+    }
+    else if(difz < origin_(2)){
+        return color_list_.front();
+    }
+    else{
+        
+        int hieghtf = floor(difz / colorhsize_);
+        int hieghtc = hieghtf + 1;
+        double gain = (difz - colorhsize_*hieghtf)/colorhsize_;
+        color.r = color_list_[hieghtf].r*(1.0-gain) + color_list_[hieghtc].r*gain;
+        color.g = color_list_[hieghtf].g*(1.0-gain) + color_list_[hieghtc].g*gain;
+        color.b = color_list_[hieghtf].b*(1.0-gain) + color_list_[hieghtc].b*gain;
+    }
+    return color;
+}
 
 #endif
+
+//                 @@@@@
+//                 ##**#%@@
+//           @@@@%*-:::--+%
+//         @@%#*%#-::::=:.+@%
+//        @#=:..-#-.:::+++#@%
+//       @#:...:.:#-...:*@@%
+//     @%=........-#:++=+%@%
+//    @%- . =:.....+*-...:#@%
+//    @%: . =#......#: ... +@%
+//    @%:   -:.....:#..... :%@
+//      @*: ...... -* ..... =@%
+//       @%=:... . -= ..... +@%
+//        @@*==--::--:...  .%@%
+//        @+=++++=======--=*@%
+//       @#++++==========+@@
+//      @#++++====-=======*%
+//     %*+++===--===----===+%
+//    #*++===--=*%%%#=-=====*@
+//  *++==--+%@@%%%@%*--====#@
+// #*====-=#@        @#=--===%@
+// #*+=--+##          @@*=--=+#@
+// #*+++=*#              @%+=+++%
+// #*++=+#*                #++++*#
+// #*++=+#                  #=+++#
+// #*+++#                   %*=++*#
+// #++=*%                   #%+=++#
+                            
