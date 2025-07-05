@@ -1,0 +1,80 @@
+#ifndef POINT_BLOCK_MAP_STRUCT_H_
+#define POINT_BLOCK_MAP_STRUCT_H_
+
+#include <eigen3/Eigen/Core>
+#include <eigen3/Eigen/Dense>
+#include <vector>
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <ros/ros.h>
+#include <list>
+#include <memory>
+#include <thread>
+#include <mutex>
+#include <math.h>
+#include <tr1/unordered_map>
+#include <std_msgs/Float32.h>
+#include <sensor_msgs/Image.h>
+#include <sensor_msgs/PointCloud2.h>
+#include <sensor_msgs/CameraInfo.h>
+#include <sensor_msgs/image_encodings.h>
+#include <nav_msgs/Odometry.h>
+#include <pcl/point_cloud.h>
+#include <pcl/point_types.h>
+#include <pcl/io/pcd_io.h>
+#include <pcl/filters/filter.h>
+#include <cv_bridge/cv_bridge.h>
+
+#include <pcl_conversions/pcl_conversions.h>
+#include <visualization_msgs/Marker.h>
+#include <visualization_msgs/MarkerArray.h>
+
+using namespace std;
+namespace PointBlockStruct{
+
+enum VoxelState{
+    unknown, 
+    free, 
+    occupied,
+    out
+};
+
+struct PointVox{
+    PointVox():
+    inf_num_(0),
+    odds_(0),
+    PvFlags_(0),
+    pts_{}{
+    }
+    ~PointVox(){}
+    list<uint8_t> pts_;
+    uint8_t inf_num_;
+    uint8_t PvFlags_; // 0000 0000 
+    float odds_;
+};
+
+struct RdImg{
+    vector<vector<float>> depth_;
+    vector<vector<pair<float, float>>> forntier_cheese_;
+    vector<vector<bool>> frontier_;
+};
+
+struct PV_Block{
+    PV_Block() {};
+    ~PV_Block() {};
+    void Reset(double v, int r){
+        vox_.resize(r);
+        occ_idx_.clear();
+        PvbFlags_ = 0;
+    }
+    vector<PointVox> vox_;
+    list<uint16_t> occ_idx_;
+    uint8_t PvbFlags_;
+    Eigen::Vector3i origin_;
+};
+
+
+}
+
+#endif
