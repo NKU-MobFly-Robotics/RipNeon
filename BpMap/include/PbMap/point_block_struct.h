@@ -40,18 +40,21 @@ enum VoxelState{
     out
 };
 
+#define PV_FRONTIER 1
+
+
 struct PointVox{
     PointVox():
     inf_num_(0),
-    odds_(0),
+    log_odds_(0),
     PvFlags_(0),
     pts_{}{
     }
     ~PointVox(){}
     list<uint8_t> pts_;
     uint8_t inf_num_;
-    uint8_t PvFlags_; // 0000 0000 
-    float odds_;
+    uint8_t PvFlags_; // 0000 000(frontier)
+    float log_odds_;
 };
 
 struct RdImg{
@@ -60,18 +63,22 @@ struct RdImg{
     vector<vector<bool>> frontier_;
 };
 
+#define PVB_SHOW 1
+#define PVB_EMPTY 2
+
 struct PV_Block{
     PV_Block() {};
     ~PV_Block() {};
-    void Reset(double v, int r){
+    void Reset(int r){
         vox_.resize(r);
         occ_idx_.clear();
         PvbFlags_ = 0;
     }
     vector<PointVox> vox_;
     list<uint16_t> occ_idx_;
-    uint8_t PvbFlags_;
+    uint8_t PvbFlags_; // 0000 00(empty block)(in show list)
     Eigen::Vector3i origin_;
+    uint32_t id_;
 };
 
 

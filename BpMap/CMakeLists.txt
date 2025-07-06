@@ -12,7 +12,7 @@ include_directories(
 )
 
 cs_add_library(${PROJECT_NAME}_raycast src/raycast.cpp)
-cs_add_library(${PROJECT_NAME}_grid src/block_point_map.cpp)
+cs_add_library(${PROJECT_NAME}_grid src/block_point_map.cpp src/voxel_io.cpp)
 # cs_add_library(${PROJECT_NAME}_color src/color_manager.cpp)
 
 # target_link_libraries(${PROJECT_NAME}_grid ${PROJECT_NAME}_raycast)

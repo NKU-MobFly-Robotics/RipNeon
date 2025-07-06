@@ -44,8 +44,14 @@ public:
 
     void InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl);
 
-    void SetOdom(const nav_msgs::OdometryConstPtr &odom);
+    void SetPose(const geometry_msgs::Pose &pose);
 
+    /**
+     * @brief reset the block ptr, save blocks outside local area, read or init new blocks 
+     * 
+     * @param p opom position
+     */
+    void ResetLocalMap(const Eigen::Vector3d &p);
     
     /**
      * @brief Get the Vox State: unknown/occupied/free
@@ -78,6 +84,8 @@ public:
     inline int PostoId(const Eigen::Vector3d &pos);//dont check in side map, carefully use
 
     float sensor_range_;
+    Eigen::Vector3d local_origin_, local_upbd_, local_lowbd_, local_scale_;
+    Eigen::Vector3i local_block_num_, local_origin_idx_, local_up_idx_; // block idx
 private:
 
     /* Timer */ 
@@ -85,9 +93,15 @@ private:
     void StatisticV(const ros::TimerEvent &e);
 
     /* read write */ 
+    bool SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB);
+    bool ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB);
     inline uint8_t EncodeVoxel(const uint8_t *c);
     inline void DecodeVoxel(const uint8_t &d, uint8_t *c);
 
+    inline uint64_t LocalId2GlobalId(const int &lid, const shared_ptr<PV_Block> &GB);
+
+    inline Eigen::Vector3i Id2BlockIdx3(const int &id);
+    inline Eigen::Vector3i Id2BlockIdx3(const uint32_t &id);
     inline bool GetVox(int &block_id, int &vox_id, const Eigen::Vector3i &pos);   //return true: inside map; false: outside map
     inline bool GetVox(int &block_id, int &vox_id, const Eigen::Vector3d &pos);
 
@@ -108,7 +122,7 @@ private:
     inline bool InsideMap(const Eigen::Vector3i &pos);//
     inline bool InsideMap(const Eigen::Vector3d &pos);//
 
-    inline Eigen::Vector3d IdtoPos(int id);//
+    inline Eigen::Vector3d IdtoPos(const int &id);//
     inline Eigen::Vector3i PostoId3(const Eigen::Vector3d &pos);
 
     inline void InitRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size);
@@ -118,8 +132,8 @@ private:
 
 
     ros::NodeHandle nh_, nh_private_;
-    ros::Publisher vox_pub_, pts_pub_, debug_pub_;
-    ros::Timer vis_timer_;
+    ros::Publisher vox_pub_, pts_pub_, debug_pub_, stat_pub_;
+    ros::Timer vis_timer_, stat_timer_;
 
 
     /* sensor param */
@@ -131,9 +145,6 @@ private:
     Eigen::Vector3d origin_, blockscale_, edgeblock_scale_, map_upbd_, map_lowbd_;
     Eigen::Vector3i block_size_, voxel_num_, block_num_; 
 
-    Eigen::Vector3d local_origin_, local_upbd_, local_scale_;
-    Eigen::Vector3i local_block_num_, local_origin_idx_, local_up_idx_;
-
     /* map updating params */
     // double pro_hit_;             //log(P(hit|occupied)/P(hit|free))
     double pro_miss_;           //log(P(miss|occupied)/P(miss|free))
@@ -143,8 +154,9 @@ private:
     double resolution_; // voxel resolution
     // uint8_t vp_num_; // max number of points in one voxel
 
-    bool have_odom_;
-    nav_msgs::Odometry odom_;
+    string map_path_;
+    bool have_pose_;
+    geometry_msgs::Pose pose_;
 
     /* points depth image */
     RdImg ray_depth_img_;
@@ -152,13 +164,17 @@ private:
 
     /* map data */
     vector<shared_ptr<PV_Block>> PVBs_;
-
+    thread pts_io_thread_;
+    tr1::unordered_map<uint32_t, shared_ptr<PV_Block>> pts_save_dict_; // for read write points
+    mutex pts_io_mutex_;
 
     /* visualization */
     vector<std_msgs::ColorRGBA> color_list_;
     double colorhsize_;
     double show_freq_;
     bool show_vox_, show_pts_;
+    vector<uint32_t> show_blocks_;
+
 
     /* statistic */
     bool stat_;
@@ -212,6 +228,48 @@ private:
 //         return VoxelState::out;
 //     }
 // }
+
+inline uint8_t BlockPointMap::EncodeVoxel(const uint8_t *c){
+    uint8_t d = 0;
+    for(int i = 0; i < 4; i++){
+        d = d * 4 + c[i];
+    }
+    return d;
+}
+
+inline void BlockPointMap::DecodeVoxel(const uint8_t &d, uint8_t *c){
+    uint8_t dd = d;
+    for(int i = 0; i < 4; i++){
+        c[3 - i] = dd % 4;
+        dd = dd / 4;
+    }
+}
+
+inline uint64_t BlockPointMap::LocalId2GlobalId(const int &lid, const shared_ptr<PV_Block> &GB){
+    uint64_t x = lid % block_size_(0);
+    uint64_t y = ((lid - x)/block_size_(0)) % block_size_(1);
+    uint64_t z = ((lid - x) - y*block_size_(0))/block_size_(1)/block_size_(0);
+    x += GB->origin_(0);
+    y += GB->origin_(1);
+    z += GB->origin_(2);
+    return x + y * voxel_num_(0) + z * voxel_num_(0) * voxel_num_(1);
+}
+
+inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const int &id){
+    Eigen::Vector3i p;
+    p(0) = id % block_num_(0);
+    p(1) = ((id - p(0))/block_num_(0)) % block_num_(1);
+    p(2) = ((id - p(0)) - p(1)*block_num_(0))/block_num_(1)/block_num_(0);
+    return p;
+}
+
+inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const uint32_t &id){
+    Eigen::Vector3i p;
+    p(0) = id % block_num_(0);
+    p(1) = ((id - p(0))/block_num_(0)) % block_num_(1);
+    p(2) = ((id - p(0)) - p(1)*block_num_(0))/block_num_(1)/block_num_(0);
+    return p;
+}
 
 inline bool BlockPointMap::GetVox(int &block_id, int &vox_id, const Eigen::Vector3i &pos){
     Eigen::Vector3d pos3d = pos.cast<double>() * resolution_;
@@ -333,7 +391,7 @@ inline bool BlockPointMap::InsideMap(const Eigen::Vector3d &pos){
     return true;
 }
 
-inline Eigen::Vector3d BlockPointMap::IdtoPos(int id){
+inline Eigen::Vector3d BlockPointMap::IdtoPos(const int &id){
     int x = id % voxel_num_(0);
     int y = ((id - x)/voxel_num_(0)) % voxel_num_(1);
     int z = ((id - x) - y*voxel_num_(0))/voxel_num_(1)/voxel_num_(0);

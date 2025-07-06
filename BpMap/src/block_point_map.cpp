@@ -9,7 +9,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     
 	Eigen::Vector3d robots_scale;
 
-	/* init color */
+	/**** init color ****/
     vector<double> CR, CB, CG;
 	nh_private_.param(ns + "/point_block/HeightcolorR", 
         CR, {});
@@ -38,7 +38,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 	pts_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/point_block/points", 10);
 	vis_timer_ = nh_.createTimer(ros::Duration(1.0 / show_freq_), &BlockPointMap::ShowMapCallback, this);
 
-	/* init sensor trans */
+	/**** init sensor trans ****/
     Eigen::Quaterniond cam2bodyrot;
     nh_private_.param(ns + "/point_block/CamtoBody_Quater_x",
         cam2bodyrot.x(), 0.0);
@@ -57,7 +57,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     sen_rot_ = cam2bodyrot.matrix();
 
 
-	/* map parameters */
+	/**** map parameters ****/
     nh_private_.param(ns + "/point_block/minX", 
         origin_.x(), -10.0);
     nh_private_.param(ns + "/point_block/minY", 
@@ -93,6 +93,20 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     nh_private_.param(ns + "/point_block/pro_miss_free", 
         pro_miss_, 0.8);    
 
+    /* create read write path */
+    nh_private.param(ns + "/block_map/Path", 
+        map_path_, map_path_);
+    string command;
+    time_t now = time(0);
+    tm* t=localtime(&now);
+    map_path_ = map_path_+"/"+to_string(t->tm_year+1900)+"_"+to_string(t->tm_mon+1)+"_"+to_string(t->tm_mday)
+    +"_"+to_string(t->tm_hour)+"_"+to_string(t->tm_min)+"_"+to_string(t->tm_sec);//+"_"+to_string(SDM_->self_id_);
+    command = "mkdir "+map_path_;
+    cout<<"map command:"<<command<<endl;
+    cout<<"map path_:"<<map_path_<<endl;
+    system(command.c_str());
+
+    /* reset map data */
     map_upbd_.x() = ceil((map_upbd_.x() - origin_.x())/resolution_) * resolution_;
     map_upbd_.y() = ceil((map_upbd_.y() - origin_.y())/resolution_) * resolution_;
     map_upbd_.z() = ceil((map_upbd_.z() - origin_.z())/resolution_) * resolution_;
@@ -124,6 +138,30 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     blockscale_.y() = resolution_*block_size_.y();
     blockscale_.z() = resolution_*block_size_.z();
 
+    local_scale_.x() = blockscale_.x() * local_block_num_.x();
+    local_scale_.y() = blockscale_.y() * local_block_num_.y();
+    local_scale_.z() = blockscale_.z() * local_block_num_.z();
+
+    local_origin_ = origin_;
+    local_upbd_ = local_origin_ + local_scale_ - Eigen::Vector3d::Ones() * 1e-3;
+    local_lowbd_ = local_origin_ + Eigen::Vector3d::Ones() * 1e-3;
+    local_origin_idx_.setZero();
+    local_up_idx_ = local_origin_idx_ + local_block_num_ - Eigen::Vector3i::Ones();
+    PVBs_.resize(local_block_num_.x()*local_block_num_.y()*local_block_num_.z());
+    Eigen::Vector3i it;
+    for(int z = 0; z < local_block_num_.z(); z++){
+        for(int y = 0; y < local_block_num_.y(); y++){
+            for(int x = 0; x < local_block_num_.x(); x++){
+                it = Eigen::Vector3i(x, y, z);
+                int idx = x + y * local_block_num_.x() + z * local_block_num_.x() * local_block_num_.y();
+                PVBs_[idx] = make_shared<PV_Block>();
+                PVBs_[idx]->Reset(block_size_(0) * block_size_(1) * block_size_(2));
+                PVBs_[idx]->origin_ = Eigen::Vector3i(x * block_num_(0), y * block_num_(1), z * block_num_(2));
+                PVBs_[idx]->id_ = GetBlockId(it);
+            }
+        }
+    }
+
     cout<<"origin_:"<<origin_.transpose()<<endl;
     cout<<"block_num_:"<<block_num_.transpose()<<endl;
 
@@ -133,7 +171,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 
 
 
-	/* statistic */
+	/**** statistic ****/
 	nh_private_.param(ns + "/point_block/statistic_v", 
 		stat_, false);
     nh_private_.param(ns + "/Exp/maxX", 
@@ -148,10 +186,143 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
         stat_lowbd_.y(), 10.0);
     nh_private_.param(ns + "/Exp/minZ", 
         stat_lowbd_.z(), 0.0);
+    if(stat_){
+        stat_pub_ = nh.advertise<std_msgs::Float32>(ns + "/point_block/stat_v", 1);
+        stat_timer_ = nh.createTimer(ros::Duration(0.5), &BlockPointMap::StatisticV, this);
+    }
+
+    debug_pub_ = nh_.advertise<visualization_msgs::Marker>(ns + "/point_block/debug", 10);
 }
 
-void BlockPointMap::SetOdom(const nav_msgs::OdometryConstPtr &odom){
+void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
 
+}
+
+
+void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
+    Eigen::Vector3d new_origin;
+    Eigen::Vector3i new_origin_idx, new_up_idx, it, diff;
+
+    for(int dim = 0; dim < 3; dim++){
+        if(p(dim) + 0.5*local_scale_(dim) >= map_upbd_(dim)) new_origin(dim) = map_upbd_(dim) - local_scale_(dim) + 1e-3;
+        else if(p(dim) - 0.5*local_scale_(dim) <= map_lowbd_(dim)) new_origin(dim) = map_lowbd_(dim)+1e-3;
+        else new_origin(dim) = p(dim) - local_scale_(dim) * 0.5;
+    }
+
+    if(!GetBlock3Id(new_origin, new_origin_idx)){
+        ROS_ERROR("error ResetLocalMap");
+        ros::shutdown();
+        return;
+    }
+    new_origin = new_origin_idx.cast<double>().cwiseProduct(blockscale_) + origin_;
+    new_up_idx = new_origin_idx + local_block_num_ - Eigen::Vector3i::Ones();
+
+    diff = new_origin_idx - local_origin_idx_;
+    if(diff.dot(diff) < 1e-3) return;
+    double t0 = ros::WallTime::now().toSec();
+
+    // change blockids, out blockids and new blockids
+    list<Eigen::Vector3i> out_idxs; // global idx3
+    list<pair<int, Eigen::Vector3i>> new_idxs; // global idx, global idx3
+    list<pair<int, Eigen::Vector3i>> change_idxs; // old local idx, global idx3
+    for(int x = 0; x < local_block_num_(0); x++){
+        for(int y = 0; y < local_block_num_(1); y++){
+            for(int z = 0; z < local_block_num_(2); z++){
+                it = Eigen::Vector3i(x, y, z) + local_origin_idx_;
+                bool isc = true;
+                for(int dim = 0; dim < 3; dim++){
+                    if(it(dim) < new_origin_idx(dim) || it(dim) > new_up_idx(dim)){
+                        isc = false;
+                        break;
+                    }
+                }
+                if(!isc) {
+                    out_idxs.emplace_back(it);
+                    it = new_up_idx - Eigen::Vector3i(x, y, z);
+                    int lid = GetBlockId(it);
+                    new_idxs.push_back({lid, it});
+
+                }
+                else {
+                    int lid = GetLocalBlockId(it);
+                    if(lid < 0 || lid >= PVBs_.size()) { //debug
+                        cout<<"di:"<<(it - local_origin_idx_).transpose()<<endl;
+                        cout<<"it:"<<it.transpose()<<endl;
+
+                        ROS_ERROR("ResetLocalMap() impossible GetLocalBlockId-1");
+                        ros::shutdown();
+                        continue;
+                    }
+                    change_idxs.push_back({lid, it});
+                    // it = new_up_idx - Eigen::Vector3i(x, y, z);
+                    // lid = GetBlockId(it);
+                    // new_idxs.push_back({lid, it});
+                }
+            }
+        }
+    }
+
+    // add out block to list
+    // std::vector<std::thread> threads_w;
+    // vector<int> oidx;
+    for(auto &b : out_idxs){
+        int id = GetBlockId(b);
+        int lid = GetLocalBlockId(b);
+        // cout<<"out lid:"<<lid<<endl;
+
+        if(id < 0) { // out map, dont save
+            continue;
+        }
+        // if(lid >= GBS_local_.size()) { //debug
+        //     ROS_ERROR("ResetLocalMap() impossible GetLocalBlockId1 %d", lid);
+        //     ros::shutdown();
+        //     continue;
+        // }
+        // ROS_WARN("out_idxs");
+        // cout<<"id:"<<id<<endl;
+        // cout<<"bd:"<<(b - local_origin_idx_).transpose()<<endl;
+        // cout<<"b:"<<(b).transpose()<<endl;
+        SaveData(id, PVBs_[lid]);
+        // oidx.emplace_back(id);
+        // threads_w.emplace_back(&BlockMapLite::SaveData, this, oidx.back(), std::ref(GBS_local_[lid]));
+    }
+    // for(auto& t : threads_w){
+    //     t.join();
+    // }
+
+    // change idx
+    Eigen::Vector3d lo = local_origin_; //debug
+    Eigen::Vector3d lo_ub = local_upbd_; //debug
+    Eigen::Vector3d lo_lb = local_lowbd_; //debug
+    Eigen::Vector3i lo_oi = local_origin_idx_;
+    Eigen::Vector3i lo_ui = local_up_idx_;
+
+    local_origin_ = new_origin;
+    local_origin_idx_ = new_origin_idx;
+    local_up_idx_ = new_up_idx;
+    local_upbd_ = local_origin_ + local_scale_ - Eigen::Vector3d::Ones() * 1e-3;
+    local_lowbd_ = local_origin_ + Eigen::Vector3d::Ones() * 1e-3;
+
+    list<pair<int, shared_ptr<PV_Block>>> change_list; // new id, block
+    for(auto &bid : change_idxs){
+        int lid = GetLocalBlockId(bid.second);
+        if(lid < 0 || lid >= PVBs_.size()) { //debug
+
+            ros::shutdown();
+            break;
+        }
+        change_list.push_back({lid, PVBs_[bid.first]});
+    }
+    for(auto &ci : change_list){
+        PVBs_[ci.first] = ci.second;
+    }
+
+    for(auto &bid: new_idxs){
+        int lid = GetLocalBlockId(bid.second);
+        ReadData(bid.first, PVBs_[lid]);
+    }
+
+    cout<<"read write cost t:"<<ros::WallTime::now().toSec() - t0<<endl;
 }
 
 void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
