@@ -89,11 +89,11 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     nh_private_.param(ns + "/PointBlock/world_frame_pts", 
         world_frame_pts_, false);
     nh_private_.param(ns + "/PointBlock/occ_max", 
-        thr_max_, 0.9);
+        thr_max_, 0.9f);
     nh_private_.param(ns + "/PointBlock/occ_min", 
-        thr_min_, 0.1);
+        thr_min_, 0.1f);
     nh_private_.param(ns + "/PointBlock/pro_miss_free", 
-        pro_miss_, 0.8);    
+        pro_miss_, 0.8f);    
     nh_private_.param(ns + "/PointBlock/inflate_scale", 
         inflate_r_scale_, 0.5);
 
@@ -192,9 +192,9 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     for(int x = -inflate_r_size_; x <= inflate_r_size_; x++){
         for(int y = -inflate_r_size_; y <= inflate_r_size_; y++){
             for(int z = -inflate_r_size_; z <= inflate_r_size_; z++){
-                double dx = max(0.0, x * resolution_ - 0.5 * resolution_);
-                double dy = max(0.0, y * resolution_ - 0.5 * resolution_);
-                double dz = max(0.0, z * resolution_ - 0.5 * resolution_);
+                double dx = max(0.0, abs(x) * resolution_ - 0.5 * resolution_);
+                double dy = max(0.0, abs(y) * resolution_ - 0.5 * resolution_);
+                double dz = max(0.0, abs(z) * resolution_ - 0.5 * resolution_);
                 if(dx * dx + dy * dy + dz * dz < inflate_r_scale_ * inflate_r_scale_){
                     inflate_vec_.emplace_back(Eigen::Vector3i(x, y, z));
                 }
@@ -454,7 +454,10 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
             }
             else{
                 vox = &PVBs_[idx.first]->vox_[idx.second];
+                if(vox->PvFlags_ & PV_FRONTIER) continue;
+
                 vox->log_odds_ += pro_miss_;
+                vox->log_odds_ = max(vox->log_odds_, thr_min_);
                 vox->PvFlags_ |= PV_BFS;
                 BfsExpand(open_list, idx);
                 if(vox->log_odds_ < 0.0){
@@ -466,10 +469,24 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     }
 
     /*** bfs update free and frontier ***/
+    double sr2 = sensor_range_ * sensor_range_;
     for(auto &blk : PVBs_){
-        Eigen::Vector3d dp;
+        double r = 0.0;
+        for(int dim = 0; dim < 3; dim++){
+            r += pow(max(0.0, abs(sen_tra_(dim) - (blockscale_(dim) * 0.5 + blk->origin_(dim) * resolution_ - origin_(dim)))), 2);
+        }
+        if(r > sr2){
+            continue;
+        }
+
+        for(auto &p : blk->occ_idx_){
+            
+        }
+            
         // dp = blk->origin_ + origin_ sen_tra_
     }
+    
+    
 }
 
 void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){

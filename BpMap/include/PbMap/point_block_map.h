@@ -152,7 +152,7 @@ private:
     string voxel_path_;
     Eigen::Vector3d origin_, blockscale_, bs_inv_, map_upbd_, map_lowbd_;
     Eigen::Vector3d update_upbd_, update_lowbd_;
-    Eigen::Vector3i block_size_, bs_x_, voxel_num_, block_num_, inflate_r_size_; 
+    Eigen::Vector3i block_size_, bs_x_, voxel_num_, block_num_; 
     
 
     double inflate_r_scale_;
@@ -162,8 +162,8 @@ private:
     /* map updating params */
 
     // double pro_hit_;             //log(P(hit|occupied)/P(hit|free))
-    double pro_miss_;           //log(P(miss|occupied)/P(miss|free))
-    double thr_max_, thr_min_, thr_occ_;
+    float pro_miss_;           //log(P(miss|occupied)/P(miss|free))
+    float thr_max_, thr_min_, thr_occ_;
 
     double max_range_;
     double resolution_, res_inv_; // voxel resolution

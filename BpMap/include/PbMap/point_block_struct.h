@@ -83,6 +83,7 @@ struct PV_Block{
     }
     vector<PointVox> vox_;
     list<uint16_t> occ_idx_;
+    list<uint16_t> fron_idx_;
     uint8_t PvbFlags_; // 0000 00(empty block)(in show list)
     Eigen::Vector3i origin_;
     uint32_t id_;
