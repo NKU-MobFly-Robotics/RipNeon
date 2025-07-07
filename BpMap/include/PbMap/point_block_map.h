@@ -1,5 +1,6 @@
 #ifndef BLOCK_POINT_MAP_H_
 #define BLOCK_POINT_MAP_H_
+#define sing_ang_ 1.539 // PI * 0.49
 
 #include <eigen3/Eigen/Core>
 #include <eigen3/Eigen/Dense>
@@ -104,6 +105,8 @@ private:
     inline Eigen::Vector3i Id2BlockIdx3(const uint32_t &id);
     inline bool GetVox(int &block_id, int &vox_id, const Eigen::Vector3i &pos);   //return true: inside map; false: outside map
     inline bool GetVox(int &block_id, int &vox_id, const Eigen::Vector3d &pos);
+    inline bool CastPointInUpdate(pair<uint32_t, uint32_t> &idx, const Eigen::Vector3d &pos, 
+                                    const Eigen::Vector3d &updiff, const Eigen::Vector3d &lowdiff);
 
     // inline float GetVoxOdds(const Eigen::Vector3d &pos);//check if pos is in the block, dont check if pos is in the block
     // inline float GetVoxOdds(const int &id);//don't check, carefully use
@@ -121,12 +124,16 @@ private:
 
     inline bool InsideMap(const Eigen::Vector3i &pos);//
     inline bool InsideMap(const Eigen::Vector3d &pos);//
+    inline void BfsExpand(vector<pair<uint32_t, uint32_t>> &open_list, const pair<uint32_t, uint32_t> &idx);//
+
 
     inline Eigen::Vector3d IdtoPos(const int &id);//
     inline Eigen::Vector3i PostoId3(const Eigen::Vector3d &pos);
 
     inline void InitRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size);
-    inline void ResetRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size);
+    inline void ResetRdImg(RdImg &img);
+    inline bool LoadRdImgPt(RdImg &img, const Eigen::Vector3d &p);
+    inline bool Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen::Vector3d &p);
 
     inline std_msgs::ColorRGBA Getcolor(const double &z);
 
@@ -137,32 +144,45 @@ private:
 
 
     /* sensor param */
+
     // p = s_r * (p' - s_t)
-    Eigen::Matrix3d sen_rot_;
+    Eigen::Matrix3d sen_rot_; // cam 2 world
     Eigen::Vector3d sen_tra_;
 
     string voxel_path_;
-    Eigen::Vector3d origin_, blockscale_, edgeblock_scale_, map_upbd_, map_lowbd_;
-    Eigen::Vector3i block_size_, voxel_num_, block_num_; 
+    Eigen::Vector3d origin_, blockscale_, bs_inv_, map_upbd_, map_lowbd_;
+    Eigen::Vector3d update_upbd_, update_lowbd_;
+    Eigen::Vector3i block_size_, bs_x_, voxel_num_, block_num_, inflate_r_size_; 
+    
+
+    double inflate_r_scale_;
+    int inflate_r_size_;
+    vector<Eigen::Vector3i> inflate_vec_;
 
     /* map updating params */
+
     // double pro_hit_;             //log(P(hit|occupied)/P(hit|free))
     double pro_miss_;           //log(P(miss|occupied)/P(miss|free))
     double thr_max_, thr_min_, thr_occ_;
 
     double max_range_;
-    double resolution_; // voxel resolution
-    // uint8_t vp_num_; // max number of points in one voxel
+    double resolution_, res_inv_; // voxel resolution
+    bool world_frame_pts_;
+    uint8_t pts_num_; // n pts per voxel
+    vector<Eigen::Vector3i> six_connect_vec_;
+    vector<pair<int, int>> six_cross_iter_idx_;
+    vector<pair<int, int>> six_iter_idx_; 
+    
 
     string map_path_;
     bool have_pose_;
     geometry_msgs::Pose pose_;
 
-    /* points depth image */
+    /* points lidar image */
     RdImg ray_depth_img_;
-    
+    double dtheta_, dtheta_inv_, dpsi_, dpsi_inv_;
 
-    /* map data */
+    /* map data & io*/
     vector<shared_ptr<PV_Block>> PVBs_;
     thread pts_io_thread_;
     tr1::unordered_map<uint32_t, shared_ptr<PV_Block>> pts_save_dict_; // for read write points
@@ -283,9 +303,9 @@ inline bool BlockPointMap::GetVox(int &block_id, int &vox_id, const Eigen::Vecto
 
             Eigen::Vector3d dpos = pos - origin_;
             Eigen::Vector3i posid;
-            posid.x() = floor(dpos.x() / blockscale_.x());
-            posid.y() = floor(dpos.y() / blockscale_.y());
-            posid.z() = floor(dpos.z() / blockscale_.z());
+            posid.x() = floor(dpos.x() * bs_inv_.x());
+            posid.y() = floor(dpos.y() * bs_inv_.y());
+            posid.z() = floor(dpos.z() * bs_inv_.z());
             cout<<posid(2)*block_num_(0)*block_num_(1) + posid(1)*block_num_(0) + posid(0)<<endl;
             cout<<"size:"<<PVBs_.size()<<endl;
             ROS_ERROR("error");
@@ -301,6 +321,45 @@ inline bool BlockPointMap::GetVox(int &block_id, int &vox_id, const Eigen::Vecto
 
 }
 
+inline bool BlockPointMap::CastPointInUpdate(pair<uint32_t, uint32_t> &idx, const Eigen::Vector3d &pos,
+                                                const Eigen::Vector3d &updiff, const Eigen::Vector3d &lowdiff){
+    double amp_ = 1.0;
+    bool iner_pt = true;
+    Eigen::Vector3d dp = pos - sen_tra_;
+    for(uint8_t dim = 0; dim < 3; dim++){
+        if(dp(dim) > updiff(dim)){
+            amp_ = min(updiff(dim) / dp(dim), amp_);
+            iner_pt = false;
+            continue;
+        }
+        if(dp(dim) < lowdiff(dim)){
+            amp_ = min(lowdiff(dim) / dp(dim), amp_);
+            iner_pt = false;
+        }
+    }
+    if(!iner_pt) {
+        dp = dp * amp_;
+        Eigen::Vector3d dpos = dp + sen_tra_ - origin_;
+        Eigen::Vector3i posid;
+        posid.x() = floor(dpos.x() * bs_inv_.x());
+        posid.y() = floor(dpos.y() * bs_inv_.y());
+        posid.z() = floor(dpos.z() * bs_inv_.z());
+        idx.first = posid(2)*block_num_(0)*block_num_(1) + posid(1)*block_num_(0) + posid(0);
+        shared_ptr<PV_Block> GB_ptr = PVBs_[idx.first];
+        idx.second = GetVoxId(dpos, GB_ptr);
+    }
+    else{
+        Eigen::Vector3d dpos = pos - origin_;
+        Eigen::Vector3i posid;
+        posid.x() = floor(dpos.x() * bs_inv_.x());
+        posid.y() = floor(dpos.y() * bs_inv_.y());
+        posid.z() = floor(dpos.z() * bs_inv_.z());
+        idx.first = posid(2)*block_num_(0)*block_num_(1) + posid(1)*block_num_(0) + posid(0);
+        shared_ptr<PV_Block> GB_ptr = PVBs_[idx.first];
+        idx.second = GetVoxId(pos, GB_ptr);
+    }
+    return iner_pt;
+}
 
 inline bool BlockPointMap::GetBlock3Id(const Eigen::Vector3d &pos, Eigen::Vector3i &blkid){//check
     // Eigen::Vector3i pos3;
@@ -308,9 +367,9 @@ inline bool BlockPointMap::GetBlock3Id(const Eigen::Vector3d &pos, Eigen::Vector
     // cout<<"pos:"<<pos.transpose()<<endl;
     if(InsideMap(pos)){
         Eigen::Vector3d dpos = pos - origin_;
-        blkid.x() = floor(dpos.x() / blockscale_.x());
-        blkid.y() = floor(dpos.y() / blockscale_.y());
-        blkid.z() = floor(dpos.z() / blockscale_.z());
+        blkid.x() = floor(dpos.x() * bs_inv_.x());
+        blkid.y() = floor(dpos.y() * bs_inv_.y());
+        blkid.z() = floor(dpos.z() * bs_inv_.z());
         return true;
     }
     else{
@@ -322,9 +381,9 @@ inline int BlockPointMap::GetBlockId(const Eigen::Vector3d &pos){//check
     if(InsideMap(pos)){
         Eigen::Vector3d dpos = pos - origin_;
         Eigen::Vector3i posid;
-        posid.x() = floor(dpos.x() / blockscale_.x());
-        posid.y() = floor(dpos.y() / blockscale_.y());
-        posid.z() = floor(dpos.z() / blockscale_.z());
+        posid.x() = floor(dpos.x() * bs_inv_.x());
+        posid.y() = floor(dpos.y() * bs_inv_.y());
+        posid.z() = floor(dpos.z() * bs_inv_.z());
         return posid(2)*block_num_(0)*block_num_(1) + posid(1)*block_num_(0) + posid(0);
     }
     else{
@@ -357,9 +416,9 @@ inline int BlockPointMap::GetLocalBlockId(const Eigen::Vector3i &pos){
 inline int BlockPointMap::GetVoxId(const Eigen::Vector3d &pos, const shared_ptr<PV_Block> &GB){//don't check, pos of world
     Eigen::Vector3d dpos = pos - origin_ - GB->origin_.cast<double>()*resolution_;
     Eigen::Vector3i posid;
-    posid.x() = floor(dpos(0) / resolution_);
-    posid.y() = floor(dpos(1) / resolution_);
-    posid.z() = floor(dpos(2) / resolution_);
+    posid.x() = floor(dpos(0) * res_inv_);
+    posid.y() = floor(dpos(1) * res_inv_);
+    posid.z() = floor(dpos(2) * res_inv_);
 
     return posid(2) * block_size_.x() * block_size_.y() + posid(1) * block_size_.x() + posid(0);
 }
@@ -391,6 +450,47 @@ inline bool BlockPointMap::InsideMap(const Eigen::Vector3d &pos){
     return true;
 }
 
+inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint32_t>> &open_list, const pair<uint32_t, uint32_t> &idx){
+    Eigen::Vector3i p;
+    p(2) = idx.second / bs_x_(2);
+    p(1) = (idx.second - p(2) * bs_x_(2)) / bs_x_(1);
+    p(0) = idx.second % block_size_(0);
+
+    pair<uint32_t, uint32_t> idx_n1, idx_n2;
+    for(int dim = 0; dim < 3; dim++){
+        idx_n1 = idx;
+        if(p(dim) == 0){ // at block bottom edge
+            idx_n1.first += six_cross_iter_idx_[dim*2].first;
+            idx_n1.second += six_cross_iter_idx_[dim*2].second;
+            idx_n2.first += six_iter_idx_[dim*2 + 1].first;
+            idx_n2.second += six_iter_idx_[dim*2 + 1].second;
+        }   
+        else{
+            if(p(dim) == block_size_(dim)){ // at block upper edge
+                idx_n1.first += six_iter_idx_[dim*2].first;
+                idx_n1.second += six_iter_idx_[dim*2].second;
+                idx_n2.first += six_cross_iter_idx_[dim*2 + 1].first;
+                idx_n2.second += six_cross_iter_idx_[dim*2 + 1].second; 
+            }
+            else{ // at block iner 
+                idx_n1.first += six_iter_idx_[dim*2].first;
+                idx_n1.second += six_iter_idx_[dim*2].second;
+                idx_n2.first += six_iter_idx_[dim*2 + 1].first;
+                idx_n2.second += six_iter_idx_[dim*2 + 1].second;
+            }
+        }
+
+        if(!PVBs_[idx_n1.first]->vox_[idx_n1.second].PvFlags_ & PV_BFS){
+            open_list.emplace_back(idx_n1);
+            PVBs_[idx_n1.first]->vox_[idx_n1.second].PvFlags_ |= PV_BFS;
+        }
+        if(!PVBs_[idx_n2.first]->vox_[idx_n2.second].PvFlags_ & PV_BFS){
+            open_list.emplace_back(idx_n2);
+            PVBs_[idx_n2.first]->vox_[idx_n2.second].PvFlags_ |= PV_BFS;
+        }
+    }
+}
+
 inline Eigen::Vector3d BlockPointMap::IdtoPos(const int &id){
     int x = id % voxel_num_(0);
     int y = ((id - x)/voxel_num_(0)) % voxel_num_(1);
@@ -399,34 +499,55 @@ inline Eigen::Vector3d BlockPointMap::IdtoPos(const int &id){
 }
 
 inline int BlockPointMap::PostoId(const Eigen::Vector3d &pos){
-    return floor((pos(2)-origin_(2))/resolution_)*voxel_num_(0)*voxel_num_(1)+
-        floor((pos(1)-origin_(1))/resolution_)*voxel_num_(0)+floor((pos(0)-origin_(0))/resolution_);
+    return floor((pos(2)-origin_(2))*res_inv_)*voxel_num_(0)*voxel_num_(1)+
+        floor((pos(1)-origin_(1))*res_inv_)*voxel_num_(0)+floor((pos(0)-origin_(0))*res_inv_);
 }
 
 inline Eigen::Vector3i BlockPointMap::PostoId3(const Eigen::Vector3d &pos){
-    return Eigen::Vector3i((int)floor((pos(0) - origin_(0))/resolution_), (int)floor((pos(1) - origin_(1))/resolution_),
-         (int)floor((pos(2) - origin_(2))/resolution_)); 
+    return Eigen::Vector3i((int)floor((pos(0) - origin_(0))*res_inv_), (int)floor((pos(1) - origin_(1))*res_inv_),
+         (int)floor((pos(2) - origin_(2))*res_inv_)); 
 }
 
 inline void BlockPointMap::InitRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size){
     img.depth_.resize(v_size);
-    img.forntier_cheese_.resize(v_size);
-    img.frontier_.resize(v_size);
     for(uint16_t i = 0; i < v_size; i++){
         img.depth_[i].resize(h_size, -1.0);
-        img.forntier_cheese_[i].resize(h_size, {-1.0, -1.0});
-        img.frontier_[i].resize(h_size, -1.0);
     }
 }
 
-inline void BlockPointMap::ResetRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size){
-    for(uint16_t i = 0; i < v_size; i++){
-        for(uint16_t j = 0; j < v_size; j++){
-            img.depth_[i][j] = -1.0;
-            img.forntier_cheese_[i][j] = {-1.0, -1.0};
-            img.frontier_[i][j] = -1.0;
-        }
+inline void BlockPointMap::ResetRdImg(RdImg &img){
+    for (auto &occ_idx : img.points_idx_){
+        img.depth_[occ_idx.first][occ_idx.second] = -1.0;
     }
+    img.points_idx_.clear();
+}
+
+inline bool BlockPointMap::LoadRdImgPt(RdImg &img, const Eigen::Vector3d &p){
+    pair<uint16_t, uint16_t> idx;
+    if(Pos2ImgIdx(idx, p)){
+        float r = p.norm();
+        if(img.depth_[idx.first][idx.second] < -0.01){
+            img.depth_[idx.first][idx.second] = r;
+        }
+        else{
+            img.depth_[idx.first][idx.second] = min(r, img.depth_[idx.first][idx.second]);
+        }        
+        return true;
+    }
+    return false;
+}
+
+inline bool BlockPointMap::Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen::Vector3d &p){
+    double theta, psi;
+    psi = atan2(p(2), sqrt(p(0) * p(0) + p(1) * p(1)));
+    if(abs(psi) > sing_ang_) return false; // singular point
+    
+    psi += M_PI_2;
+    theta = atan2(p(1), p(0)) + M_PI;
+    
+    idx.first = dtheta_inv_ * theta;
+    idx.second = dpsi_inv_ * psi;
+    return true;
 }
 
 inline std_msgs::ColorRGBA BlockPointMap::Getcolor(const double &z){

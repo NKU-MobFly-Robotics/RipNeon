@@ -11,17 +11,17 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 
 	/**** init color ****/
     vector<double> CR, CB, CG;
-	nh_private_.param(ns + "/point_block/HeightcolorR", 
+	nh_private_.param(ns + "/PointBlock/HeightcolorR", 
         CR, {});
-    nh_private_.param(ns + "/point_block/HeightcolorG", 
+    nh_private_.param(ns + "/PointBlock/HeightcolorG", 
         CG, {});
-    nh_private_.param(ns + "/point_block/HeightcolorB", 
+    nh_private_.param(ns + "/PointBlock/HeightcolorB", 
         CB, {});
-	nh_private_.param(ns + "/point_block/show_freq", 
+	nh_private_.param(ns + "/PointBlock/show_freq", 
         show_freq_, 2.0);
-	nh_private_.param(ns + "/point_block/show_voxel", 
+	nh_private_.param(ns + "/PointBlock/show_voxel", 
         show_vox_, true);
-	nh_private_.param(ns + "/point_block/show_voxel", 
+	nh_private_.param(ns + "/PointBlock/show_voxel", 
         show_pts_, false);
 
 	std_msgs::ColorRGBA color;
@@ -34,67 +34,71 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
         color_list_.push_back(color);
     }
 
-	vox_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/point_block/voxvis", 10);
-	pts_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/point_block/points", 10);
+	vox_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/voxvis", 10);
+	pts_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/points", 10);
 	vis_timer_ = nh_.createTimer(ros::Duration(1.0 / show_freq_), &BlockPointMap::ShowMapCallback, this);
 
 	/**** init sensor trans ****/
     Eigen::Quaterniond cam2bodyrot;
-    nh_private_.param(ns + "/point_block/CamtoBody_Quater_x",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_x",
         cam2bodyrot.x(), 0.0);
-    nh_private_.param(ns + "/point_block/CamtoBody_Quater_y",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_y",
         cam2bodyrot.y(), 0.0);
-    nh_private_.param(ns + "/point_block/CamtoBody_Quater_z",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_z",
         cam2bodyrot.z(), 0.0);
-    nh_private_.param(ns + "/point_block/CamtoBody_Quater_w",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_w",
         cam2bodyrot.w(), 1.0);
-    nh_private_.param(ns + "/point_block/CamtoBody_Trans_x",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Trans_x",
         sen_tra_.x(), 0.0);
-    nh_private_.param(ns + "/point_block/CamtoBody_Trans_y",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Trans_y",
         sen_tra_.y(), 0.0);
-    nh_private_.param(ns + "/point_block/CamtoBody_Trans_z",
+    nh_private_.param(ns + "/PointBlock/CamtoBody_Trans_z",
         sen_tra_.z(), 1.0);
     sen_rot_ = cam2bodyrot.matrix();
 
 
 	/**** map parameters ****/
-    nh_private_.param(ns + "/point_block/minX", 
+    nh_private_.param(ns + "/PointBlock/minX", 
         origin_.x(), -10.0);
-    nh_private_.param(ns + "/point_block/minY", 
+    nh_private_.param(ns + "/PointBlock/minY", 
         origin_.y(), -10.0);
-    nh_private_.param(ns + "/point_block/minZ", 
+    nh_private_.param(ns + "/PointBlock/minZ", 
         origin_.z(), 0.0);
-    nh_private_.param(ns + "/point_block/maxX", 
+    nh_private_.param(ns + "/PointBlock/maxX", 
         map_upbd_.x(), 10.0);
-    nh_private_.param(ns + "/point_block/maxY", 
+    nh_private_.param(ns + "/PointBlock/maxY", 
         map_upbd_.y(), 10.0);
-    nh_private_.param(ns + "/point_block/maxZ", 
+    nh_private_.param(ns + "/PointBlock/maxZ", 
         map_upbd_.z(), 0.0);
-    nh_private_.param(ns + "/point_block/blockX", 
+    nh_private_.param(ns + "/PointBlock/blockX", 
         block_size_.x(), 5);
-    nh_private_.param(ns + "/point_block/blockY", 
+    nh_private_.param(ns + "/PointBlock/blockY", 
         block_size_.y(), 5);
-    nh_private_.param(ns + "/point_block/blockZ", 
+    nh_private_.param(ns + "/PointBlock/blockZ", 
         block_size_.z(), 3);
-    nh_private_.param(ns + "/point_block/LocalBlockNumX", 
+    nh_private_.param(ns + "/PointBlock/LocalBlockNumX", 
         local_block_num_.x(), 7);
-    nh_private_.param(ns + "/point_block/LocalBlockNumY", 
+    nh_private_.param(ns + "/PointBlock/LocalBlockNumY", 
         local_block_num_.y(), 7);
-    nh_private_.param(ns + "/point_block/LocalBlockNumZ", 
+    nh_private_.param(ns + "/PointBlock/LocalBlockNumZ", 
         local_block_num_.z(), 3);
-    nh_private_.param(ns + "/point_block/resolution", 
+    nh_private_.param(ns + "/PointBlock/resolution", 
         resolution_, 0.2);
-    nh_private_.param(ns + "/point_block/sensor_max_range", 
-        max_range_, 4.5);
-    nh_private_.param(ns + "/point_block/occ_max", 
+    nh_private_.param(ns + "/PointBlock/sensor_max_range", 
+        max_range_, 20.5);
+    nh_private_.param(ns + "/PointBlock/world_frame_pts", 
+        world_frame_pts_, false);
+    nh_private_.param(ns + "/PointBlock/occ_max", 
         thr_max_, 0.9);
-    nh_private_.param(ns + "/point_block/occ_min", 
+    nh_private_.param(ns + "/PointBlock/occ_min", 
         thr_min_, 0.1);
-    nh_private_.param(ns + "/point_block/pro_miss_free", 
+    nh_private_.param(ns + "/PointBlock/pro_miss_free", 
         pro_miss_, 0.8);    
+    nh_private_.param(ns + "/PointBlock/inflate_scale", 
+        inflate_r_scale_, 0.5);
 
     /* create read write path */
-    nh_private.param(ns + "/block_map/Path", 
+    nh_private.param(ns + "/PointBlock/Path", 
         map_path_, map_path_);
     string command;
     time_t now = time(0);
@@ -106,7 +110,13 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     cout<<"map path_:"<<map_path_<<endl;
     system(command.c_str());
 
-    /* reset map data */
+    /* set map data */
+    bs_x_(0) = block_size_(0);
+    bs_x_(1) = block_size_(1) * block_size_(0);
+    bs_x_(2) = block_size_(0) * block_size_(1) * block_size_(2);
+
+    res_inv_ = 1.0 / resolution_;
+
     map_upbd_.x() = ceil((map_upbd_.x() - origin_.x())/resolution_) * resolution_;
     map_upbd_.y() = ceil((map_upbd_.y() - origin_.y())/resolution_) * resolution_;
     map_upbd_.z() = ceil((map_upbd_.z() - origin_.z())/resolution_) * resolution_;
@@ -138,9 +148,60 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     blockscale_.y() = resolution_*block_size_.y();
     blockscale_.z() = resolution_*block_size_.z();
 
+    bs_inv_.x() = 1.0 / blockscale_.x();
+    bs_inv_.y() = 1.0 / blockscale_.y();
+    bs_inv_.z() = 1.0 / blockscale_.z();
+
     local_scale_.x() = blockscale_.x() * local_block_num_.x();
     local_scale_.y() = blockscale_.y() * local_block_num_.y();
     local_scale_.z() = blockscale_.z() * local_block_num_.z();
+
+    for(int dim = 0; dim < 3; dim++){
+        inflate_r_size_ = ceil(max(inflate_r_scale_ * 0.5 - resolution_ * 0.5 + 1e-3, 0.0) * res_inv_) + 0.001;
+        if(block_size_(dim) > inflate_r_size_){
+            ROS_ERROR("error: inflate_size(%d) >= block_size(%d)", dim, dim);
+            ros::shutdown();
+        }
+    }
+
+    /* for quick iter */
+    six_connect_vec_.emplace_back(Eigen::Vector3i(-1, 0, 0));
+    six_iter_idx_.push_back({0, -1});
+    six_cross_iter_idx_.push_back({-1, block_size_(0) - 1});
+
+    six_connect_vec_.emplace_back(Eigen::Vector3i(1, 0, 0));
+    six_iter_idx_.push_back({0, 1});
+    six_cross_iter_idx_.push_back({1, 1 - block_size_(0)});
+
+    six_connect_vec_.emplace_back(Eigen::Vector3i(0, -1, 0));
+    six_iter_idx_.push_back({0, -block_size_(0)});
+    six_cross_iter_idx_.push_back({-local_block_num_(0), block_size_(0) * (block_size_(1) - 1)});
+
+    six_connect_vec_.emplace_back(Eigen::Vector3i(0, 1, 0));
+    six_iter_idx_.push_back({0, block_size_(0)});
+    six_cross_iter_idx_.push_back({local_block_num_(0), -block_size_(0) * (block_size_(1) - 1)});
+
+    six_connect_vec_.emplace_back(Eigen::Vector3i(0, 0, -1));
+    six_iter_idx_.push_back({0, -block_size_(0)*block_size_(1)});
+    six_cross_iter_idx_.push_back({-local_block_num_(0) * local_block_num_(1), block_size_(0) * block_size_(1) * (block_size_(2) - 1)});
+
+    six_connect_vec_.emplace_back(Eigen::Vector3i(0, 0, 1));
+    six_iter_idx_.push_back({0, block_size_(0)*block_size_(1)});
+    six_cross_iter_idx_.push_back({local_block_num_(0) * local_block_num_(1), -block_size_(0) * block_size_(1) * (block_size_(2) - 1)});
+
+    for(int x = -inflate_r_size_; x <= inflate_r_size_; x++){
+        for(int y = -inflate_r_size_; y <= inflate_r_size_; y++){
+            for(int z = -inflate_r_size_; z <= inflate_r_size_; z++){
+                double dx = max(0.0, x * resolution_ - 0.5 * resolution_);
+                double dy = max(0.0, y * resolution_ - 0.5 * resolution_);
+                double dz = max(0.0, z * resolution_ - 0.5 * resolution_);
+                if(dx * dx + dy * dy + dz * dz < inflate_r_scale_ * inflate_r_scale_){
+                    inflate_vec_.emplace_back(Eigen::Vector3i(x, y, z));
+                }
+            }
+        }
+    }
+
 
     local_origin_ = origin_;
     local_upbd_ = local_origin_ + local_scale_ - Eigen::Vector3d::Ones() * 1e-3;
@@ -170,9 +231,17 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     pro_miss_ = log((1 - pro_miss_) / pro_miss_);
 
 
+	/**** points lidar image ****/
+    nh_private_.param(ns + "/PointBlock/maxX", 
+        dtheta_, 0.1);
+    nh_private_.param(ns + "/PointBlock/maxY", 
+        dpsi_, 0.1);
+    dtheta_inv_ = 1.0 / dtheta_;
+    dpsi_inv_ = 1.0 / dpsi_;
+
 
 	/**** statistic ****/
-	nh_private_.param(ns + "/point_block/statistic_v", 
+	nh_private_.param(ns + "/PointBlock/statistic_v", 
 		stat_, false);
     nh_private_.param(ns + "/Exp/maxX", 
         stat_upbd_.x(), -10.0);
@@ -187,11 +256,11 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     nh_private_.param(ns + "/Exp/minZ", 
         stat_lowbd_.z(), 0.0);
     if(stat_){
-        stat_pub_ = nh.advertise<std_msgs::Float32>(ns + "/point_block/stat_v", 1);
+        stat_pub_ = nh.advertise<std_msgs::Float32>(ns + "/PointBlock/stat_v", 1);
         stat_timer_ = nh.createTimer(ros::Duration(0.5), &BlockPointMap::StatisticV, this);
     }
 
-    debug_pub_ = nh_.advertise<visualization_msgs::Marker>(ns + "/point_block/debug", 10);
+    debug_pub_ = nh_.advertise<visualization_msgs::Marker>(ns + "/PointBlock/debug", 10);
 }
 
 void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
@@ -302,6 +371,8 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
     local_up_idx_ = new_up_idx;
     local_upbd_ = local_origin_ + local_scale_ - Eigen::Vector3d::Ones() * 1e-3;
     local_lowbd_ = local_origin_ + Eigen::Vector3d::Ones() * 1e-3;
+    update_upbd_ = local_upbd_ - Eigen::Vector3d::Ones() * resolution_ * inflate_r_size_;
+    update_lowbd_ = local_upbd_ + Eigen::Vector3d::Ones() * resolution_ * inflate_r_size_;
 
     list<pair<int, shared_ptr<PV_Block>>> change_list; // new id, block
     for(auto &bid : change_idxs){
@@ -327,15 +398,78 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
 
 void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
 
+    Eigen::Matrix3d R_w2c, R_c2w;
+    R_w2c = sen_rot_.transpose();
+    R_c2w = sen_rot_;
 
+    vector<pair<uint32_t, uint32_t>> expanded_list; // <bid, vid>
+    vector<pair<uint32_t, uint32_t>> open_list; // <bid, vid>
+
+    // /*** get update bbx ***/
+
+
+
+    /*** iterate points ***/
     std::vector<int> indices;
     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
 
+    Eigen::Vector3d up_diff = update_upbd_ - sen_tra_;
+    Eigen::Vector3d low_diff = update_lowbd_ - sen_tra_;
+    pair<uint32_t, uint32_t> idx;
+    Eigen::Vector3d pt_w, pt_c;
+    PointVox *vox;
     for(pcl::PointCloud<pcl::PointXYZ>::const_iterator pcl_it = points->begin(); pcl_it != points->end(); pcl_it++){
+        if(world_frame_pts_){
+            pt_w(0) = pcl_it->x;
+            pt_w(1) = pcl_it->y;
+            pt_w(2) = pcl_it->z;
+            pt_c = R_w2c * (pt_w - sen_tra_);
+        }
+        else{
+            pt_c(0) = pcl_it->x;
+            pt_c(1) = pcl_it->y;
+            pt_c(2) = pcl_it->z;
+            pt_w = R_c2w * pt_c + sen_tra_;
+        }
+        if(LoadRdImgPt(ray_depth_img_, pt_c)){
+            if(CastPointInUpdate(idx, pt_w, up_diff, low_diff)){
+                vox = &PVBs_[idx.first]->vox_[idx.second];
+                if(vox->log_odds_ < 0){
+                    vox->PvFlags_ &= PV_FRONTIER;
+                }
+                if(vox->PvFlags_ & PV_FULL){
+                    vox->pts_.pop_front();
+                }
+                else{
+                    if(vox->pts_.size() + 1 >= pts_num_){
+                        vox->PvFlags_ |= PV_FULL;
+                    }
+                }
+                vox->log_odds_ = thr_max_;
+                vox->pts_.emplace_back(pt_w);
+                vox->PvFlags_ |= PV_BFS;
+                BfsExpand(open_list, idx);
+            }
+            else{
+                vox = &PVBs_[idx.first]->vox_[idx.second];
+                vox->log_odds_ += pro_miss_;
+                vox->PvFlags_ |= PV_BFS;
+                BfsExpand(open_list, idx);
+                if(vox->log_odds_ < 0.0){
+                    vox->pts_.clear();
+                    vox->PvFlags_ &= PV_RESET_FULL;
+                }
+            }
+        }
     }
 
+    /*** bfs update free and frontier ***/
+    for(auto &blk : PVBs_){
+        Eigen::Vector3d dp;
+        // dp = blk->origin_ + origin_ sen_tra_
+    }
 }
 
 void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){

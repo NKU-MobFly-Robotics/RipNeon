@@ -41,7 +41,13 @@ enum VoxelState{
 };
 
 #define PV_FRONTIER 1
+#define PV_FULL 2
+#define PV_BFS 4
 
+#define PV_RESET_FULL_FRONTIER 252
+
+#define PV_RESET_FRONTIER 254
+#define PV_RESET_FULL 253
 
 struct PointVox{
     PointVox():
@@ -51,16 +57,17 @@ struct PointVox{
     pts_{}{
     }
     ~PointVox(){}
-    list<uint8_t> pts_;
+    list<Eigen::Vector3d> pts_;
     uint8_t inf_num_;
-    uint8_t PvFlags_; // 0000 000(frontier)
+    uint8_t PvFlags_; // 0000 0(BFS)(full pts)(frontier)
     float log_odds_;
 };
 
 struct RdImg{
     vector<vector<float>> depth_;
-    vector<vector<pair<float, float>>> forntier_cheese_;
-    vector<vector<bool>> frontier_;
+    vector<pair<uint16_t, uint16_t>> points_idx_; // for quick refresh
+    // vector<vector<pair<float, float>>> forntier_cheese_;
+    // vector<vector<bool>> frontier_;
 };
 
 #define PVB_SHOW 1
