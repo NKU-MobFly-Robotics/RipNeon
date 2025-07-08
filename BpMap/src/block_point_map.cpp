@@ -409,10 +409,9 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     vector<pair<uint32_t, uint16_t>> expanded_list; // <bid, vid>
     vector<pair<uint32_t, uint16_t>> open_list; // <bid, vid>
     vector<pair<uint32_t, uint16_t>> occ_list; // occupied pts, new + old
-    tr1::unordered_map<uint32_t, list<uint16_t>>::iterator dict_it;
-    vector<uint32_t, uint16_t> frontier_out_fc; // frontier out fc bbx, directly maintained
-    vector<uint32_t, uint16_t> frontier_update_edge; // frontier \in (fc bbx - update bbx), must be examined  
-    vector<uint32_t, uint16_t> frontier_unknown; // frontier must near these voxels
+    vector<pair<uint32_t, uint16_t>> frontier_out_fc; // frontier out fc bbx, directly maintained
+    vector<pair<uint32_t, uint16_t>> frontier_update_edge; // frontier \in (fc bbx - update bbx), must be examined  
+    vector<pair<uint32_t, uint16_t>> frontier_unknown; // frontier must near these voxels
     /*** iterate points ***/
     std::vector<int> indices;
     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
@@ -617,7 +616,14 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     }
     
     /*** frontier update ***/
-    // for(auto )
+
+    vector<uint32_t, uint16_t> frontier_out_fc; // frontier out fc bbx, directly maintained
+    vector<uint32_t, uint16_t> frontier_update_edge; // frontier \in (fc bbx - update bbx), must be examined  
+    vector<uint32_t, uint16_t> frontier_unknown; // frontier must near these voxels
+    for(auto &pid : frontier_out_fc){
+        PVBs_[pid.first]->fron_idx_.emplace_back(pid.second);
+        PVBs_[pid.first]->vox_[pid.second].PvFlags_ |= PV_FRONTIER;
+    }
 }
 
 void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
