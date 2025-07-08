@@ -43,11 +43,18 @@ enum VoxelState{
 #define PV_FRONTIER 1
 #define PV_FULL 2
 #define PV_BFS 4
+#define PV_OCC 8
 
-#define PV_RESET_FULL_FRONTIER 252
+#define PV_BFS_OCC 12
+
 
 #define PV_RESET_FRONTIER 254
 #define PV_RESET_FULL 253
+#define PV_RESET_BFS 251
+#define PV_RESET_OCC 247
+
+#define PV_RESET_FULL_FRONTIER 252
+
 
 struct PointVox{
     PointVox():
@@ -59,7 +66,7 @@ struct PointVox{
     ~PointVox(){}
     list<Eigen::Vector3d> pts_;
     uint8_t inf_num_;
-    uint8_t PvFlags_; // 0000 0(BFS)(full pts)(frontier)
+    uint8_t PvFlags_; // 0000 (lidar occ pt)(BFS)(full pts)(frontier)
     float log_odds_;
 };
 
@@ -72,6 +79,11 @@ struct RdImg{
 
 #define PVB_SHOW 1
 #define PVB_EMPTY 2
+#define PVB_OCC 4
+
+#define PV_RESET_SHOW 254
+#define PV_RESET_EMPTY 253
+#define PV_RESET_OCC 251
 
 struct PV_Block{
     PV_Block() {};
@@ -82,9 +94,9 @@ struct PV_Block{
         PvbFlags_ = 0;
     }
     vector<PointVox> vox_;
-    list<uint16_t> occ_idx_;
-    list<uint16_t> fron_idx_;
-    uint8_t PvbFlags_; // 0000 00(empty block)(in show list)
+    vector<uint16_t> occ_idx_;
+    vector<uint16_t> fron_idx_;
+    uint8_t PvbFlags_; // 0000 0(occ casted)(empty block)(in show list)
     Eigen::Vector3i origin_;
     uint32_t id_;
 };
