@@ -402,9 +402,13 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
 
 void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
 
+    new_occ_.clear(), delete_occ_.clear(), new_free_.clear(), new_frontier_.clear(), delete_frontier_.clear();
+
     Eigen::Matrix3d R_w2c, R_c2w;
     R_w2c = sen_rot_.transpose();
     R_c2w = sen_rot_;
+
+    double free_lowbd = thr_min_ - 1e-3;
 
     vector<pair<uint32_t, uint16_t>> expanded_list; // <bid, vid>
     vector<pair<uint32_t, uint16_t>> open_list; // <bid, vid>
@@ -412,6 +416,7 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     vector<pair<uint32_t, uint16_t>> frontier_out_fc; // frontier out fc bbx, directly maintained
     vector<pair<uint32_t, uint16_t>> frontier_update_edge; // frontier \in (fc bbx - update bbx), must be examined  
     vector<pair<uint32_t, uint16_t>> frontier_unknown; // frontier must near these voxels
+    vector<pair<uint32_t, uint16_t>> pre_frontier; // frontier may be deleted
     /*** iterate points ***/
     std::vector<int> indices;
     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
@@ -440,7 +445,8 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
 
             if(CastPointInUpdate(idx, pt_w, up_diff, low_diff)){
                 vox = &PVBs_[idx.first]->vox_[idx.second];
-                if(vox->log_odds_ < 0){
+                if(vox->PvFlags_ & PV_FRONTIER){
+                    delete_frontier_.emplace_back(idx);
                     vox->PvFlags_ &= PV_RESET_FRONTIER;
                 }
                 if(vox->PvFlags_ & PV_FULL){
@@ -456,23 +462,16 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
                     occ_list.emplace_back(idx);
                     expanded_list.emplace_back(idx);
                     BfsExpand(open_list, idx);
+                    if(vox->log_odds_ < 0.0){
+                        new_occ_.emplace_back(idx);
+                    }
+
+                    vox->log_odds_ = thr_max_;
+                    vox->PvFlags_ |= PV_BFS_OCC;
                 }
 
-                vox->log_odds_ = thr_max_;
                 vox->pts_.emplace_back(pt_w);
-                vox->PvFlags_ |= PV_BFS_OCC;
-                if(PVBs_[idx.first]->PvbFlags_ & PVB_OCC){
-                    PVBs_[idx.first]->PvbFlags_ |= PVB_OCC;
-                }
 
-
-                // dict_it = occ_list.find(idx.first);
-                // if(dict_it == occ_list.end()){
-                //     occ_list.emplace_back({idx.first, {uint16_t(idx.second)}});
-                // }
-                // else{
-                //     dict_it->second.emplace_back(uint16_t(idx.second));
-                // }
             }
             else{
                 vox = &PVBs_[idx.first]->vox_[idx.second];
@@ -480,13 +479,19 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
                 if(vox->PvFlags_ & PV_BFS) continue;
 
                 vox->log_odds_ += pro_miss_;
-                vox->log_odds_ = max(vox->log_odds_, thr_min_);
                 vox->PvFlags_ |= PV_BFS;
                 expanded_list.emplace_back(idx);
                 BfsExpand(open_list, idx);
-                if(vox->log_odds_ < 0.0){
+                if(vox->log_odds_ - pro_miss_ > 0.0){
+                    vox->log_odds_ = max(vox->log_odds_, thr_min_);
                     vox->pts_.clear();
                     vox->PvFlags_ &= PV_RESET_FULL;
+                    new_free_.emplace_back(idx);
+                    delete_occ_.emplace_back(idx);
+
+                }
+                else if(vox->log_odds_ < free_lowbd){
+
                 }
             }
         }
@@ -535,10 +540,12 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
                 vox->PvFlags_ |= PV_BFS;
                 expanded_list.emplace_back(idx);
                 BfsExpand(open_list, idx);
-                if(vox->log_odds_ < 0){
+                if(vox->log_odds_ < 0.0){
                     vox->log_odds_ = max(vox->log_odds_, thr_min_);
                     vox->pts_.clear();
                     vox->PvFlags_ &= PV_RESET_FULL;
+                    delete_occ_.emplace_back(idx);
+                    new_free_.emplace_back(idx);
                 }
             }
             else{ // occ pt inside unknown space, maintain occ list
@@ -552,7 +559,9 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
             vox = &blk->vox_[p];
             if(vox->PvFlags_ & PV_BFS) continue; // updated
             vox->PvFlags_ &= PV_RESET_FRONTIER;
+            vox->PvFlags_ |= PV_PREFRONTIER;
             idx.second = p;
+            pre_frontier.emplace_back(idx);
 
             /* get pt */
             pt = Id2LocalPos(blk->origin_, p);
@@ -597,16 +606,17 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
             }
             continue;
         }
-        if(vox->log_odds_ > thr_min_ - 1e-3){ // dont update free voxels
+        if(vox->log_odds_ > thr_min_ - 1e-3){ // dont update free voxels or occ
             continue;
         }
 
         if(RdImgFree(pt)){
             vox->log_odds_ = thr_min_;
+            new_free_.emplace_back(idx);
             BfsExpand(open_list, idx);
         }   
         else{
-            frontier_unknown.emplace_back(idx);
+            frontier_unknown.emplace_back(idx); // its neighbours are frontier
         }
     }
 
@@ -616,18 +626,125 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     }
     
     /*** frontier update ***/
-
-    vector<uint32_t, uint16_t> frontier_out_fc; // frontier out fc bbx, directly maintained
-    vector<uint32_t, uint16_t> frontier_update_edge; // frontier \in (fc bbx - update bbx), must be examined  
-    vector<uint32_t, uint16_t> frontier_unknown; // frontier must near these voxels
-    for(auto &pid : frontier_out_fc){
-        PVBs_[pid.first]->fron_idx_.emplace_back(pid.second);
-        PVBs_[pid.first]->vox_[pid.second].PvFlags_ |= PV_FRONTIER;
+    for(auto &foc : frontier_out_fc){
+        PVBs_[foc.first]->fron_idx_.emplace_back(foc.second);
+        PVBs_[foc.first]->vox_[foc.second].PvFlags_ |= PV_FRONTIER;
     }
+
+    vector<pair<uint32_t, uint16_t>> neighbours;
+    /* get frontiers near unknown voxels */
+    for(auto &fu : frontier_unknown){
+        neighbours.clear();
+        BfsNeighbours(neighbours, fu);
+        for(auto &n : neighbours){
+            vox = &PVBs_[n.first]->vox_[n.second];
+            if(vox->PvFlags_ & PV_FRONTIER) continue; // already been set
+            if(vox->log_odds_ < 0 && vox->log_odds_ > free_lowbd){
+                vox->PvFlags_ |= PV_FRONTIER;
+                PVBs_[n.first]->fron_idx_.emplace_back(n.second);
+                if(!vox->PvFlags_ & PV_PREFRONTIER){
+                    new_frontier_.emplace_back(n);
+                }
+            }
+        }
+    }
+
+    /* check frontier on update edges */
+    bool find_unknown;
+    for(auto &fue : frontier_update_edge){
+        vox = &PVBs_[fue.first]->vox_[fue.second];
+        if(vox->PvFlags_ & PV_FRONTIER) continue;// already been set
+        neighbours.clear();
+        find_unknown = false;
+        BfsNeighbours(neighbours, fue);
+        for(auto &n : neighbours){
+            if(PVBs_[n.first]->vox_[n.second].log_odds_ < 0 && PVBs_[n.first]->vox_[n.second].log_odds_ > free_lowbd){
+                vox->PvFlags_ |= PV_FRONTIER;
+                PVBs_[fue.first]->fron_idx_.emplace_back(fue.second);
+                find_unknown = true;
+                break;
+            }
+        }
+        if(!find_unknown) delete_frontier_.emplace_back(fue);
+    }
+
+    /* load deleted frontier */
+    for(auto &pf : pre_frontier){
+        if(!PVBs_[pf.first]->vox_[pf.second].PvFlags_ & PV_FRONTIER)
+            delete_frontier_.emplace_back(pf);
+    }
+
+    /*** clear flags ***/
+    for(auto &ep : expanded_list){
+        PVBs_[ep.first]->vox_[ep.second].PvFlags_ &= PV_RESET_BFS_OCC_PREFRONTIER;
+    }
+    // for(auto &b : PVBs_){
+    //     b->PvbFlags_ &= PV_RESET_OCC;
+    //     if(!PVBs_[idx.first]->PvbFlags_ & PVB_SHOW){
+    //         PVBs_[idx.first]->PvbFlags_ |= PVB_SHOW;
+    //         show_blocks_.emplace_back(idx.first);
+    //     }
+    // }
 }
 
 void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
+    visualization_msgs::MarkerArray mka;
+    visualization_msgs::Marker mk_c, ml_p;
+    mk_c.action = visualization_msgs::Marker::ADD;
+    mk_c.pose.orientation.w = 1.0;
+    mk_c.type = visualization_msgs::Marker::CUBE_LIST;
+    mk_c.scale.x = resolution_;
+    mk_c.scale.y = resolution_;
+    mk_c.scale.z = resolution_;
+    mk_c.color.a = 1.0;
+    mk_c.header.frame_id = "world";
+    mk_c.header.stamp = ros::Time::now();
 
+    // ml_p.action = visualization_msgs::Marker::ADD;
+    // ml_p.pose.orientation.w = 1.0;
+    // ml_p.type = visualization_msgs::Marker::POINTS;
+    // ml_p.scale.x = 0.05;
+    // ml_p.scale.y = 0.05;
+    // ml_p.scale.z = 0.05;
+    // ml_p.color.a = 1.0;
+    // ml_p.header.frame_id = "world";
+    // ml_p.header.stamp = ros::Time::now();
+    // mka.markers.emplace_back();
+    Eigen::Vector3d Pt;
+    geometry_msgs::Point pt;
+    for(auto &b : PVBs_){
+        /** occ voxels **/
+        mka.markers.push_back(mk_c);
+        mka.markers.back().id = b->id_*2;
+        for(auto &p : b->occ_idx_){
+            Pt = Id2LocalPos(b->origin_, p);
+            pt.x = Pt(0);
+            pt.y = Pt(1);
+            pt.z = Pt(2);
+            mka.markers.back().points.push_back(pt);
+            mka.markers.back().colors.push_back(Getcolor(Pt(2)));
+        }
+        if(mka.markers.back().points.size() == 0){
+            mka.markers.back().action = visualization_msgs::Marker::DELETE;
+        } 
+
+        /** frontier voxels **/
+        mka.markers.push_back(mk_c);
+        mka.markers.back().id = b->id_*2 + 1;
+        mka.markers.back().color.a = 0.5;
+        mka.markers.back().color.g = 1.0;
+        for(auto &p : b->occ_idx_){
+            Pt = Id2LocalPos(b->origin_, p);
+            pt.x = Pt(0);
+            pt.y = Pt(1);
+            pt.z = Pt(2);
+            mka.markers.back().points.push_back(pt);
+        }
+        if(mka.markers.back().points.size() == 0){
+            mka.markers.back().action = visualization_msgs::Marker::DELETE;
+        } 
+    }
+    if(mka.markers.size() > 0) vox_pub_.publish(mka);
 }
 
 void BlockPointMap::StatisticV(const ros::TimerEvent &e){

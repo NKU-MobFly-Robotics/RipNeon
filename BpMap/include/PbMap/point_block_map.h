@@ -97,12 +97,13 @@ public:
      */
     inline bool RdImgFree(const uint32_t &bid, const uint32_t &vid);
 
-    void LoadRayImage();
+    // void LoadRayImage();
 
 
     void Inflate();
     inline int PostoId(const Eigen::Vector3d &pos);//dont check in side map, carefully use
 
+    vector<pair<uint32_t, uint16_t>> new_occ_, delete_occ_, new_free_, new_frontier_, delete_frontier_;
     float sensor_range_;
     Eigen::Vector3d local_origin_, local_upbd_, local_lowbd_, local_scale_;
     Eigen::Vector3i local_block_num_, local_origin_idx_, local_up_idx_; // block idx
@@ -146,6 +147,7 @@ private:
     inline bool InsideMap(const Eigen::Vector3i &pos);//
     inline bool InsideMap(const Eigen::Vector3d &pos);//
     inline void BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx);//
+    inline void BfsNeighbours(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx);//
 
 
     inline Eigen::Vector3d IdtoPos(const int &id);//
@@ -578,6 +580,40 @@ inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list
             open_list.emplace_back(idx_n2);
             PVBs_[idx_n2.first]->vox_[idx_n2.second].PvFlags_ |= PV_BFS;
         }
+    }
+}
+
+inline void BlockPointMap::BfsNeighbours(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx){
+    Eigen::Vector3i p;
+    p(2) = idx.second / bs_x_(2);
+    p(1) = (idx.second - p(2) * bs_x_(2)) / bs_x_(1);
+    p(0) = idx.second % block_size_(0);
+
+    pair<uint32_t, uint16_t> idx_n1, idx_n2;
+    for(int dim = 0; dim < 3; dim++){
+        idx_n1 = idx;
+        if(p(dim) == 0){ // at block bottom edge
+            idx_n1.first += six_cross_iter_idx_[dim*2].first;
+            idx_n1.second += six_cross_iter_idx_[dim*2].second;
+            idx_n2.first += six_iter_idx_[dim*2 + 1].first;
+            idx_n2.second += six_iter_idx_[dim*2 + 1].second;
+        }   
+        else{
+            if(p(dim) == block_size_(dim)){ // at block upper edge
+                idx_n1.first += six_iter_idx_[dim*2].first;
+                idx_n1.second += six_iter_idx_[dim*2].second;
+                idx_n2.first += six_cross_iter_idx_[dim*2 + 1].first;
+                idx_n2.second += six_cross_iter_idx_[dim*2 + 1].second; 
+            }
+            else{ // at block iner 
+                idx_n1.first += six_iter_idx_[dim*2].first;
+                idx_n1.second += six_iter_idx_[dim*2].second;
+                idx_n2.first += six_iter_idx_[dim*2 + 1].first;
+                idx_n2.second += six_iter_idx_[dim*2 + 1].second;
+            }
+        }
+        open_list.emplace_back(idx_n1);
+        open_list.emplace_back(idx_n2);
     }
 }
 

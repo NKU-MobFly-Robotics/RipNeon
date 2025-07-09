@@ -40,10 +40,12 @@ enum VoxelState{
     out
 };
 
-#define PV_FRONTIER 1
-#define PV_FULL 2
-#define PV_BFS 4
-#define PV_OCC 8
+#define PV_FRONTIER 1 // is frontier
+#define PV_FULL 2 // voxel pts full
+#define PV_BFS 4 // in breadth first search list
+#define PV_OCC 8 // not occupied pt, but lidar point casted in the voxel
+#define PV_PREFRONTIER 16 // is frontier before update, for frontier change 
+
 
 #define PV_BFS_OCC 12
 
@@ -54,6 +56,7 @@ enum VoxelState{
 #define PV_RESET_OCC 247
 
 #define PV_RESET_FULL_FRONTIER 252
+#define PV_RESET_BFS_OCC_PREFRONTIER 227
 
 
 struct PointVox{
@@ -79,11 +82,13 @@ struct RdImg{
 
 #define PVB_SHOW 1
 #define PVB_EMPTY 2
-#define PVB_OCC 4
+#define PVB_OCC 4 // not occupied block, but lidar point casted in the block
 
-#define PV_RESET_SHOW 254
-#define PV_RESET_EMPTY 253
-#define PV_RESET_OCC 251
+
+#define PVB_RESET_SHOW 254
+#define PVB_RESET_EMPTY 253
+#define PVB_RESET_OCC 251
+
 
 struct PV_Block{
     PV_Block() {};
