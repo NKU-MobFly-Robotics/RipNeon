@@ -84,6 +84,7 @@ struct RdImg{
 #define PVB_EMPTY 2
 #define PVB_OCC 4 // not occupied block, but lidar point casted in the block
 
+#define PVB_EMPTY_OCC 6 
 
 #define PVB_RESET_SHOW 254
 #define PVB_RESET_EMPTY 253

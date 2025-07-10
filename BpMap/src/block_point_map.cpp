@@ -38,23 +38,6 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 	pts_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/points", 10);
 	vis_timer_ = nh_.createTimer(ros::Duration(1.0 / show_freq_), &BlockPointMap::ShowMapCallback, this);
 
-	/**** init sensor trans ****/
-    Eigen::Quaterniond cam2bodyrot;
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_x",
-        cam2bodyrot.x(), 0.0);
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_y",
-        cam2bodyrot.y(), 0.0);
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_z",
-        cam2bodyrot.z(), 0.0);
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Quater_w",
-        cam2bodyrot.w(), 1.0);
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Trans_x",
-        sen_tra_.x(), 0.0);
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Trans_y",
-        sen_tra_.y(), 0.0);
-    nh_private_.param(ns + "/PointBlock/CamtoBody_Trans_z",
-        sen_tra_.z(), 1.0);
-    sen_rot_ = cam2bodyrot.matrix();
 
 
 	/**** map parameters ****/
@@ -220,6 +203,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
                 it = Eigen::Vector3i(x, y, z);
                 int idx = x + y * local_block_num_.x() + z * local_block_num_.x() * local_block_num_.y();
                 PVBs_[idx] = make_shared<PV_Block>();
+                PVBs_[idx]->PvbFlags_ |= PVB_EMPTY;
                 PVBs_[idx]->Reset(block_size_(0) * block_size_(1) * block_size_(2));
                 PVBs_[idx]->origin_ = Eigen::Vector3i(x * block_num_(0), y * block_num_(1), z * block_num_(2));
                 PVBs_[idx]->id_ = GetBlockId(it);
@@ -234,6 +218,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     thr_min_ = log(thr_min_ / (1 - thr_min_));
     pro_miss_ = log((1 - pro_miss_) / pro_miss_);
 
+    have_pose_ = false;
 
 	/**** points lidar image ****/
     nh_private_.param(ns + "/PointBlock/maxX", 
@@ -268,7 +253,17 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 }
 
 void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
-
+    Eigen::Quaterniond q;
+    q.x() = pose.orientation.x;
+    q.y() = pose.orientation.y;
+    q.z() = pose.orientation.z;
+    q.w() = pose.orientation.w;
+    q.normalize();
+    sen_rot_ = q.toRotationMatrix();
+    sen_rot_inv_ = sen_rot_.transpose();
+    sen_tra_.x() = pose.position.x;
+    sen_tra_.y() = pose.position.y;
+    sen_tra_.z() = pose.position.z;
 }
 
 
@@ -314,7 +309,6 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
                     it = new_up_idx - Eigen::Vector3i(x, y, z);
                     int lid = GetBlockId(it);
                     new_idxs.push_back({lid, it});
-
                 }
                 else {
                     int lid = GetLocalBlockId(it);
@@ -400,13 +394,16 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
     cout<<"read write cost t:"<<ros::WallTime::now().toSec() - t0<<endl;
 }
 
-void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
+bool BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
+
+    if(!have_pose_) return false;
+    Eigen::Vector3d up_diff = update_upbd_ - sen_tra_;
+    Eigen::Vector3d low_diff = update_lowbd_ - sen_tra_;
+    for(int dim = 0; dim < 3; dim++){
+        if(up_diff(dim) < 0 || low_diff(dim) > 0) return false;    
+    }
 
     new_occ_.clear(), delete_occ_.clear(), new_free_.clear(), new_frontier_.clear(), delete_frontier_.clear();
-
-    Eigen::Matrix3d R_w2c, R_c2w;
-    R_w2c = sen_rot_.transpose();
-    R_c2w = sen_rot_;
 
     double free_lowbd = thr_min_ - 1e-3;
 
@@ -423,8 +420,6 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
 
-    Eigen::Vector3d up_diff = update_upbd_ - sen_tra_;
-    Eigen::Vector3d low_diff = update_lowbd_ - sen_tra_;
     pair<uint32_t, uint16_t> idx;
     Eigen::Vector3d pt_w, pt_c;
     PointVox *vox;
@@ -433,16 +428,15 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
             pt_w(0) = pcl_it->x;
             pt_w(1) = pcl_it->y;
             pt_w(2) = pcl_it->z;
-            pt_c = R_w2c * (pt_w - sen_tra_);
+            pt_c = sen_rot_inv_ * (pt_w - sen_tra_);
         }
         else{
             pt_c(0) = pcl_it->x;
             pt_c(1) = pcl_it->y;
             pt_c(2) = pcl_it->z;
-            pt_w = R_c2w * pt_c + sen_tra_;
+            pt_w = sen_rot_ * pt_c + sen_tra_;
         }
-        if(LoadRdImgPt(ray_depth_img_, pt_c)){
-
+        if(LoadRdImgPt(ray_depth_img_, pt_c)){ // load lidar point in Rd image
             if(CastPointInUpdate(idx, pt_w, up_diff, low_diff)){
                 vox = &PVBs_[idx.first]->vox_[idx.second];
                 if(vox->PvFlags_ & PV_FRONTIER){
@@ -465,13 +459,11 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
                     if(vox->log_odds_ < 0.0){
                         new_occ_.emplace_back(idx);
                     }
-
                     vox->log_odds_ = thr_max_;
                     vox->PvFlags_ |= PV_BFS_OCC;
+                    PVBs_[idx.first]->PvbFlags_ |= PVB_EMPTY_OCC;
                 }
-
                 vox->pts_.emplace_back(pt_w);
-
             }
             else{
                 vox = &PVBs_[idx.first]->vox_[idx.second];
@@ -482,16 +474,17 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
                 vox->PvFlags_ |= PV_BFS;
                 expanded_list.emplace_back(idx);
                 BfsExpand(open_list, idx);
-                if(vox->log_odds_ - pro_miss_ > 0.0){
+                if(vox->log_odds_ - pro_miss_ > 0.0){ // occ 2 free
                     vox->log_odds_ = max(vox->log_odds_, thr_min_);
                     vox->pts_.clear();
                     vox->PvFlags_ &= PV_RESET_FULL;
                     new_free_.emplace_back(idx);
                     delete_occ_.emplace_back(idx);
-
                 }
-                else if(vox->log_odds_ < free_lowbd){
-
+                else if(vox->log_odds_ < free_lowbd){ // uknown 2 free
+                    PVBs_[idx.first]->PvbFlags_ |= PVB_EMPTY;
+                    vox->log_odds_ = thr_min_;
+                    new_free_.emplace_back(idx);
                 }
             }
         }
@@ -613,6 +606,7 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
         if(RdImgFree(pt)){
             vox->log_odds_ = thr_min_;
             new_free_.emplace_back(idx);
+            PVBs_[idx.first]->PvbFlags_ |= PVB_EMPTY;
             BfsExpand(open_list, idx);
         }   
         else{
@@ -678,13 +672,14 @@ void BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     for(auto &ep : expanded_list){
         PVBs_[ep.first]->vox_[ep.second].PvFlags_ &= PV_RESET_BFS_OCC_PREFRONTIER;
     }
-    // for(auto &b : PVBs_){
-    //     b->PvbFlags_ &= PV_RESET_OCC;
+    for(auto &b : PVBs_){
+        b->PvbFlags_ &= PV_RESET_OCC;
     //     if(!PVBs_[idx.first]->PvbFlags_ & PVB_SHOW){
     //         PVBs_[idx.first]->PvbFlags_ |= PVB_SHOW;
     //         show_blocks_.emplace_back(idx.first);
     //     }
-    // }
+    }
+    return true;
 }
 
 void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){

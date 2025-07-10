@@ -43,7 +43,14 @@ public:
 
     void Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private);
 
-    void InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl);
+    /**
+     * @brief update map
+     * 
+     * @param pcl lidar pts
+     * @return true 
+     * @return false sensor pose not in update bbx
+     */
+    bool InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl);
 
     void SetPose(const geometry_msgs::Pose &pose);
 
@@ -170,6 +177,7 @@ private:
 
     // p = s_r * (p' - s_t)
     Eigen::Matrix3d sen_rot_; // cam 2 world
+    Eigen::Matrix3d sen_rot_inv_; // world 2 cam 
     Eigen::Vector3d sen_tra_;
 
     string voxel_path_;
@@ -283,7 +291,8 @@ inline bool BlockPointMap::RdImgFree(const uint32_t &bid, const uint32_t &vid){
     p(2) += (pi(2) + 0.5) * resolution_;
 
     pair<uint16_t, uint16_t> idx;
-    Eigen::Vector3d dp = p - sen_tra_;
+    Eigen::Vector3d dp = sen_rot_inv_ * (p - sen_tra_);
+
     if(Pos2ImgIdx(idx, dp)){
         float d = ray_depth_img_.depth_[idx.first][idx.second];
         if(ray_depth_img_.depth_[idx.first][idx.second] < -0.01){
@@ -299,7 +308,7 @@ inline bool BlockPointMap::RdImgFree(const uint32_t &bid, const uint32_t &vid){
 
 inline bool BlockPointMap::RdImgFree(const Eigen::Vector3d &p){
     pair<uint16_t, uint16_t> idx;
-    Eigen::Vector3d dp = p - sen_tra_;
+    Eigen::Vector3d dp = sen_rot_inv_ * (p - sen_tra_);
     if(Pos2ImgIdx(idx, dp)){
         float d = ray_depth_img_.depth_[idx.first][idx.second];
         if(ray_depth_img_.depth_[idx.first][idx.second] < -0.01){
