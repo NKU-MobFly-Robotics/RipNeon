@@ -8,6 +8,18 @@
 #include <glog/logging.h>
 #include <PbMap/point_block_map.h>
 
+BlockPointMap *BM_;
+
+
+void ImgOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
+                            const nav_msgs::OdometryConstPtr& odom){
+    double tc = ros::WallTime::now().toSec();
+    
+    BM_->SetPose(odom->pose.pose);
+    BM_->InsertPts(pcl);
+    cout<<"update t:"<<ros::WallTime::now().toSec() - tc<<endl;
+}
+
 int main(int argc, char** argv){
 
     ros::init(argc, argv, "pbmap_test_node");
@@ -25,5 +37,9 @@ int main(int argc, char** argv){
     SynchronizerPclOdom sync_pcl_odom_;
     pcl_sub_.reset(new message_filters::Subscriber<sensor_msgs::PointCloud2>(nh, "/pcl", 10));
     pcl_odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(nh, "/odom", 10));
+    sync_pcl_odom_.reset(new message_filters::Synchronizer<SyncPolicyPclOdom>(
+        SyncPolicyPclOdom(10000), *pcl_sub_, *pcl_odom_sub_));
+    sync_pcl_odom_->registerCallback(boost::bind(&ImgOdomCallback,  _1, _2));
+    ros::spin();
     return 0;
 }
