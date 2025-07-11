@@ -9,15 +9,24 @@
 #include <PbMap/point_block_map.h>
 
 BlockPointMap *BM_;
+ros::Publisher odom_pub_, pcl_pub_;
 
-
-void ImgOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
+void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
                             const nav_msgs::OdometryConstPtr& odom){
     double tc = ros::WallTime::now().toSec();
-    
     BM_->SetPose(odom->pose.pose);
     BM_->InsertPts(pcl);
     cout<<"update t:"<<ros::WallTime::now().toSec() - tc<<endl;
+    nav_msgs::Odometry odom_m;
+    odom_m = *odom;
+    odom_m.header.frame_id = "world";
+
+    sensor_msgs::PointCloud2 pcl_m;
+    pcl_m = *pcl;
+    pcl_m.header.frame_id = "world";
+
+    odom_pub_.publish(odom_m);
+    pcl_pub_.publish(pcl_m);
 }
 
 int main(int argc, char** argv){
@@ -39,7 +48,10 @@ int main(int argc, char** argv){
     pcl_odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(nh, "/odom", 10));
     sync_pcl_odom_.reset(new message_filters::Synchronizer<SyncPolicyPclOdom>(
         SyncPolicyPclOdom(10000), *pcl_sub_, *pcl_odom_sub_));
-    sync_pcl_odom_->registerCallback(boost::bind(&ImgOdomCallback,  _1, _2));
+    sync_pcl_odom_->registerCallback(boost::bind(&PclOdomCallback,  _1, _2));
+    odom_pub_ = nh.advertise<nav_msgs::Odometry>("/world_odom", 10);
+    pcl_pub_ = nh.advertise<sensor_msgs::PointCloud2>("/world_pcl", 10);
+
     ros::spin();
     return 0;
 }

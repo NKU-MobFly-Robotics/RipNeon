@@ -221,9 +221,9 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     have_pose_ = false;
 
 	/**** points lidar image ****/
-    nh_private_.param(ns + "/PointBlock/maxX", 
+    nh_private_.param(ns + "/PointBlock/Dtheta", 
         dtheta_, 0.1);
-    nh_private_.param(ns + "/PointBlock/maxY", 
+    nh_private_.param(ns + "/PointBlock/Dpsi", 
         dpsi_, 0.1);
     dtheta_inv_ = 1.0 / dtheta_;
     dpsi_inv_ = 1.0 / dpsi_;
@@ -244,6 +244,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
         stat_lowbd_.y(), 10.0);
     nh_private_.param(ns + "/Exp/minZ", 
         stat_lowbd_.z(), 0.0);
+    stat_n_ = 0;
     if(stat_){
         stat_pub_ = nh.advertise<std_msgs::Float32>(ns + "/PointBlock/stat_v", 1);
         stat_timer_ = nh.createTimer(ros::Duration(0.5), &BlockPointMap::StatisticV, this);
