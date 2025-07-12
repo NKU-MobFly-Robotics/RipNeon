@@ -201,6 +201,9 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     local_origin_ = origin_;
     local_upbd_ = local_origin_ + local_scale_ - Eigen::Vector3d::Ones() * 1e-3;
     local_lowbd_ = local_origin_ + Eigen::Vector3d::Ones() * 1e-3;
+    update_upbd_ = local_upbd_ - Eigen::Vector3d::Ones() * resolution_ * inflate_r_size_;
+    update_lowbd_ = local_upbd_ + Eigen::Vector3d::Ones() * resolution_ * inflate_r_size_;
+
     local_origin_idx_.setZero();
     local_up_idx_ = local_origin_idx_ + local_block_num_ - Eigen::Vector3i::Ones();
     PVBs_.resize(local_block_num_.x()*local_block_num_.y()*local_block_num_.z());
@@ -273,6 +276,7 @@ void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
     sen_tra_.x() = pose.position.x;
     sen_tra_.y() = pose.position.y;
     sen_tra_.z() = pose.position.z;
+    have_pose_ = true;
 }
 
 
@@ -404,13 +408,21 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
 }
 
 bool BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
-
+    ROS_WARN("InsertPts0");
     if(!have_pose_) return false;
+    ROS_WARN("InsertPts1");
+
     Eigen::Vector3d up_diff = update_upbd_ - sen_tra_;
     Eigen::Vector3d low_diff = update_lowbd_ - sen_tra_;
     for(int dim = 0; dim < 3; dim++){
-        if(up_diff(dim) < 0 || low_diff(dim) > 0) return false;    
+        if(up_diff(dim) < 0 || low_diff(dim) > 0) {
+            cout<<"sen_tra_:"<<sen_tra_.transpose()<<endl;
+            cout<<"update_upbd_:"<<update_upbd_.transpose()<<endl;
+            cout<<"update_lowbd_:"<<update_lowbd_.transpose()<<endl;
+            return false;
+        }    
     }
+    ROS_WARN("InsertPts2");
 
     new_occ_.clear(), delete_occ_.clear(), new_free_.clear(), new_frontier_.clear(), delete_frontier_.clear();
 
@@ -689,6 +701,8 @@ bool BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     //         show_blocks_.emplace_back(idx.first);
     //     }
     }
+    ROS_WARN("InsertPts3");
+
     return true;
 }
 
