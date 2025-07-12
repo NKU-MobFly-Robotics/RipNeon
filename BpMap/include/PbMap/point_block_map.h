@@ -217,7 +217,8 @@ private:
     vector<shared_ptr<PV_Block>> PVBs_;
     thread pts_io_thread_;
     tr1::unordered_map<uint32_t, shared_ptr<PV_Block>> pts_save_dict_; // for read write points
-    mutex pts_io_mutex_;
+    mutex pts_io_mutex_, vox_io_mutex_;
+    uint8_t thread_num_;
 
     /* visualization */
     vector<std_msgs::ColorRGBA> color_list_;
@@ -664,6 +665,7 @@ inline bool BlockPointMap::LoadRdImgPt(RdImg &img, const Eigen::Vector3d &p){
         float d2 = img.depth_[idx.first][idx.second];
         if(d2 < -0.01){
             img.depth_[idx.first][idx.second] = r;
+            img.points_idx_.emplace_back(idx.first, idx.second);
         }
         else{
             img.depth_[idx.first][idx.second] = min(r * r, d2);

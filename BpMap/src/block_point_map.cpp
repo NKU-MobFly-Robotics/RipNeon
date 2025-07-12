@@ -21,7 +21,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
         show_freq_, 2.0);
 	nh_private_.param(ns + "/PointBlock/show_voxel", 
         show_vox_, true);
-	nh_private_.param(ns + "/PointBlock/show_voxel", 
+	nh_private_.param(ns + "/PointBlock/show_pts", 
         show_pts_, false);
 
 	std_msgs::ColorRGBA color;
@@ -83,6 +83,10 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     /* create read write path */
     nh_private.param(ns + "/PointBlock/Path", 
         map_path_, map_path_);
+    int tn;
+    nh_private.param(ns + "/PointBlock/thread_num", 
+        tn, 5);
+    thread_num_ = tn;
     string command;
     time_t now = time(0);
     tm* t=localtime(&now);
@@ -141,11 +145,15 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 
     for(int dim = 0; dim < 3; dim++){
         inflate_r_size_ = ceil(max(inflate_r_scale_ * 0.5 - resolution_ * 0.5 + 1e-3, 0.0) * res_inv_) + 0.001;
-        if(block_size_(dim) > inflate_r_size_){
+        if(block_size_(dim) < inflate_r_size_){
+            cout<<block_size_.transpose()<<endl;
+            cout<<inflate_r_size_<<endl;
             ROS_ERROR("error: inflate_size >= block_size(%d)", dim);
             ros::shutdown();
         }
         if(inflate_r_size_ == 0){
+            cout<<block_size_.transpose()<<endl;
+            cout<<inflate_r_size_<<endl;
             ROS_ERROR("error: inflate_size = 0");
             ros::shutdown();
         }
@@ -331,7 +339,7 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
     }
 
     // add out block to list
-    // std::vector<std::thread> threads_w;
+    std::vector<std::thread> threads_w;
     // vector<int> oidx;
     for(auto &b : out_idxs){
         int id = GetBlockId(b);
@@ -354,9 +362,9 @@ void BlockPointMap::ResetLocalMap(const Eigen::Vector3d &p){
         // oidx.emplace_back(id);
         // threads_w.emplace_back(&BlockMapLite::SaveData, this, oidx.back(), std::ref(GBS_local_[lid]));
     }
-    // for(auto& t : threads_w){
-    //     t.join();
-    // }
+    for(auto& t : threads_w){
+        t.join();
+    }
 
     // change idx
     Eigen::Vector3d lo = local_origin_; //debug
@@ -421,6 +429,7 @@ bool BlockPointMap::InsertPts(const sensor_msgs::PointCloud2ConstPtr &pcl){
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
 
+    ResetRdImg(ray_depth_img_);
     pair<uint32_t, uint16_t> idx;
     Eigen::Vector3d pt_w, pt_c;
     PointVox *vox;
@@ -712,7 +721,7 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
         /** occ voxels **/
         mka.markers.push_back(mk_c);
         mka.markers.back().id = b->id_*2;
-        for(auto &p : b->occ_idx_){
+        for(auto &p : b->occ_idx_){ 
             Pt = Id2LocalPos(b->origin_, p);
             pt.x = Pt(0);
             pt.y = Pt(1);

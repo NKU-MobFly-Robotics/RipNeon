@@ -8,14 +8,14 @@
 #include <glog/logging.h>
 #include <PbMap/point_block_map.h>
 
-BlockPointMap *BM_;
+BlockPointMap *BPM_;
 ros::Publisher odom_pub_, pcl_pub_;
 
 void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
                             const nav_msgs::OdometryConstPtr& odom){
     double tc = ros::WallTime::now().toSec();
-    BM_->SetPose(odom->pose.pose);
-    BM_->InsertPts(pcl);
+    BPM_->SetPose(odom->pose.pose);
+    BPM_->InsertPts(pcl);
     cout<<"update t:"<<ros::WallTime::now().toSec() - tc<<endl;
     nav_msgs::Odometry odom_m;
     odom_m = *odom;
@@ -52,6 +52,9 @@ int main(int argc, char** argv){
     odom_pub_ = nh.advertise<nav_msgs::Odometry>("/world_odom", 10);
     pcl_pub_ = nh.advertise<sensor_msgs::PointCloud2>("/world_pcl", 10);
 
+    BPM_ = new BlockPointMap;
+    BPM_->Init(nh, nh_private);
     ros::spin();
+    delete BPM_;
     return 0;
 }
