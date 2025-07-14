@@ -103,6 +103,7 @@ public:
      * @return false 
      */
     inline bool RdImgFree(const uint32_t &bid, const uint32_t &vid);
+    inline bool RdImgFreeDebug(const Eigen::Vector3d &p);
 
     // void LoadRayImage();
 
@@ -164,9 +165,13 @@ private:
     inline void ResetRdImg(RdImg &img);
     inline bool LoadRdImgPt(RdImg &img, const Eigen::Vector3d &p);
     inline bool Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen::Vector3d &p);
+    inline void StopageDebug(string c);
 
     inline std_msgs::ColorRGBA Getcolor(const double &z);
 
+    /* debug */
+    void DebugShow();
+    void DebugShow(vector<Eigen::Vector3d> &occ, vector<Eigen::Vector3d> &delete_occ, vector<Eigen::Vector3d> &cam_occ);
 
     ros::NodeHandle nh_, nh_private_;
     ros::Publisher vox_pub_, pts_pub_, debug_pub_, stat_pub_;
@@ -284,7 +289,7 @@ inline bool BlockPointMap::RdImgFree(const uint32_t &bid, const uint32_t &vid){
     Eigen::Vector3i pi;
     pi(0) = vid % block_size_(0);
     pi(2) = vid / bs_x_(1);
-    pi(1) = (vid - bs_x_(1) * pi(2)) / bs_x_(1);
+    pi(1) = (vid - bs_x_(1) * pi(2)) / bs_x_(0);
     pi += PVBs_[bid]->origin_;
     Eigen::Vector3d p = origin_;
     p(0) += (pi(0) + 0.5) * resolution_;
@@ -317,6 +322,25 @@ inline bool BlockPointMap::RdImgFree(const Eigen::Vector3d &p){
         }
 
         float r = dp(0) * dp(0) + dp(1) * dp(1) + dp(2) * dp(2);
+        if(r < d) return true;
+        else return false;
+    }
+    return false;
+}
+
+inline bool BlockPointMap::RdImgFreeDebug(const Eigen::Vector3d &p){
+    pair<uint16_t, uint16_t> idx;
+    Eigen::Vector3d dp = sen_rot_inv_ * (p - sen_tra_);
+    if(Pos2ImgIdx(idx, dp)){
+        float d = ray_depth_img_.depth_[idx.first][idx.second];
+        if(ray_depth_img_.depth_[idx.first][idx.second] < -0.01){
+            return false;
+        }
+
+        float r = dp(0) * dp(0) + dp(1) * dp(1) + dp(2) * dp(2);
+        cout<<"idx.first"<<idx.first<<" idx.second:"<<int(idx.second)<<endl;
+        cout<<"p:"<<p.transpose()<<" dp:"<<dp.transpose()<<endl;
+        cout<<"r:"<<sqrt(r)<<" d:"<<sqrt(d)<<endl;
         if(r < d) return true;
         else return false;
     }
@@ -402,7 +426,7 @@ inline bool BlockPointMap::CastPointInUpdate(pair<uint32_t, uint16_t> &idx, cons
     Eigen::Vector3d dp = pos - sen_tra_;
     if(dp(0) * dp(0) + dp(1) * dp(1) + dp(2) * dp(2) > sensor_range_ * sensor_range_){
         iner_pt = false;
-        dp = sen_tra_ + dp.normalized() * (sensor_range_ - 5e-3);
+        dp = dp.normalized() * (sensor_range_ - 5e-3);
     }
     for(uint8_t dim = 0; dim < 3; dim++){
         if(dp(dim) > updiff(dim)){
@@ -416,7 +440,10 @@ inline bool BlockPointMap::CastPointInUpdate(pair<uint32_t, uint16_t> &idx, cons
         }
     }
     if(!iner_pt) {
+        // cout<<"dp0:"<<dp.transpose()<<endl;
         dp = dp * amp_;
+        // cout<<"dp1:"<<dp.transpose()<<endl;
+
         Eigen::Vector3d dpos = dp + sen_tra_ - local_origin_;
         Eigen::Vector3i posid;
         posid.x() = floor(dpos.x() * bs_inv_.x());
@@ -424,7 +451,12 @@ inline bool BlockPointMap::CastPointInUpdate(pair<uint32_t, uint16_t> &idx, cons
         posid.z() = floor(dpos.z() * bs_inv_.z());
         idx.first = posid(2)*local_block_num_(0)*local_block_num_(1) + posid(1)*local_block_num_(0) + posid(0);
         shared_ptr<PV_Block> GB_ptr = PVBs_[idx.first];
+        dpos += local_origin_;
         idx.second = GetVoxId(dpos, GB_ptr);
+        // cout<<"idx::"<<idx.first<<"  "<<idx.second<<endl;
+        // cout<<"dpos:"<<dpos.transpose()<<endl;
+        // cout<<"posid:"<<posid.transpose()<<endl;
+        // cout<<"update_upbd_:"<<update_upbd_.transpose()<<"  update_lowbd_:"<<update_lowbd_.transpose()<<endl;
     }
     else{
         Eigen::Vector3d dpos = pos - local_origin_;
@@ -508,13 +540,13 @@ inline uint16_t BlockPointMap::GetVoxId(const Eigen::Vector3i &pos, const shared
 
 inline Eigen::Vector3d BlockPointMap::Id2LocalPos(const Eigen::Vector3i &PVB_or, const uint16_t &vid){
     uint16_t xi, yi, zi;
-    xi = vid % block_size_(0);
+    xi = vid % bs_x_(0);
     zi = vid / bs_x_(1);
-    yi = (vid - bs_x_(1) * zi) / bs_x_(1);
+    yi = (vid - bs_x_(1) * zi) / bs_x_(0);
     xi += PVB_or(0);
     yi += PVB_or(1);
     zi += PVB_or(2);
-    Eigen::Vector3d pt((xi + 0.5) * resolution_ + origin_(0), (yi + 0.5) * resolution_ + origin_(0), (zi + 0.5) * resolution_ + origin_(0));
+    Eigen::Vector3d pt((xi + 0.5) * resolution_ + origin_(0), (yi + 0.5) * resolution_ + origin_(1), (zi + 0.5) * resolution_ + origin_(2));
     return pt;
 }
 
@@ -522,11 +554,11 @@ inline Eigen::Vector3d BlockPointMap::Id2LocalPos(const Eigen::Vector3i &PVB_or,
     uint16_t xi, yi, zi;
     xi = vid % block_size_(0);
     zi = vid / bs_x_(1);
-    yi = (vid - bs_x_(1) * zi) / bs_x_(1);
+    yi = (vid - bs_x_(1) * zi) / bs_x_(0);
     xi += PVB_or(0);
     yi += PVB_or(1);
     zi += PVB_or(2);
-    Eigen::Vector3d pt((xi + 0.5) * resolution_ + origin_(0), (yi + 0.5) * resolution_ + origin_(0), (zi + 0.5) * resolution_ + origin_(0));
+    Eigen::Vector3d pt((xi + 0.5) * resolution_ + origin_(0), (yi + 0.5) * resolution_ + origin_(1), (zi + 0.5) * resolution_ + origin_(2));
     return pt;
 }
 
@@ -554,13 +586,15 @@ inline bool BlockPointMap::InsideMap(const Eigen::Vector3d &pos){
 
 inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx){
     Eigen::Vector3i p;
-    p(2) = idx.second / bs_x_(2);
-    p(1) = (idx.second - p(2) * bs_x_(2)) / bs_x_(1);
+    p(2) = idx.second / bs_x_(1);
+    p(1) = (idx.second - p(2) * bs_x_(1)) / bs_x_(0);
     p(0) = idx.second % block_size_(0);
+    PointVox *vox;
 
     pair<uint32_t, uint16_t> idx_n1, idx_n2;
     for(int dim = 0; dim < 3; dim++){
         idx_n1 = idx;
+        idx_n2 = idx;
         if(p(dim) == 0){ // at block bottom edge
             idx_n1.first += six_cross_iter_idx_[dim*2].first;
             idx_n1.second += six_cross_iter_idx_[dim*2].second;
@@ -568,13 +602,13 @@ inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list
             idx_n2.second += six_iter_idx_[dim*2 + 1].second;
         }   
         else{
-            if(p(dim) == block_size_(dim)){ // at block upper edge
+            if(p(dim) + 1 == block_size_(dim)){ // at block upper edge
                 idx_n1.first += six_iter_idx_[dim*2].first;
                 idx_n1.second += six_iter_idx_[dim*2].second;
                 idx_n2.first += six_cross_iter_idx_[dim*2 + 1].first;
                 idx_n2.second += six_cross_iter_idx_[dim*2 + 1].second; 
             }
-            else{ // at block iner 
+            else{ // at block inner 
                 idx_n1.first += six_iter_idx_[dim*2].first;
                 idx_n1.second += six_iter_idx_[dim*2].second;
                 idx_n2.first += six_iter_idx_[dim*2 + 1].first;
@@ -582,11 +616,42 @@ inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list
             }
         }
 
-        if(!PVBs_[idx_n1.first]->vox_[idx_n1.second].PvFlags_ & PV_BFS){
+        // if(idx_n1.first >= PVBs_.size() || idx_n1.second >= PVBs_[idx_n1.first]->vox_.size()){
+        //     cout<<"p:"<<p.transpose()<<endl;
+        //     cout<<"dim:"<<dim<<endl;
+        //     cout<<"idx:"<<idx.first<<"  "<<idx.second<<endl;
+        //     for(auto cr : six_cross_iter_idx_){
+        //         cout<<"cr:"<<cr.first<<"  "<<cr.second<<endl;
+        //     }
+        //     cout<<"idx_n1.first:"<<int(idx_n1.first)<<" PVBs_.size():"<<PVBs_.size()<<endl;
+        //     cout<<"idx_n1.second:"<<int(idx_n1.second)<<" PVBs_[idx_n1.first]->vox_.size():"<<PVBs_[idx_n1.first]->vox_.size()<<endl;
+        //     StopageDebug("idx_n1.first >= PVBs_.size() || idx_n1.second >= PVBs_[idx_n1.first]->vox_.size()");
+        // }
+
+        if(idx_n1.first >= PVBs_.size() || idx_n1.second >= PVBs_[idx_n1.first]->vox_.size()){
+            StopageDebug("BE1");
+        }
+        vox = &PVBs_[idx_n1.first]->vox_[idx_n1.second];
+        if(!(vox->PvFlags_ & PV_BFS_FRONTIER) && vox->log_odds_ < 0){
             open_list.emplace_back(idx_n1);
             PVBs_[idx_n1.first]->vox_[idx_n1.second].PvFlags_ |= PV_BFS;
         }
-        if(!PVBs_[idx_n2.first]->vox_[idx_n2.second].PvFlags_ & PV_BFS){
+
+        // if(idx_n2.first >= PVBs_.size() || idx_n2.second >= PVBs_[idx_n2.first]->vox_.size()){
+        //     cout<<"p:"<<p.transpose()<<endl;
+        //     cout<<"dim:"<<dim<<endl;
+        //     for(auto cr : six_cross_iter_idx_){
+        //         cout<<"cr:"<<cr.first<<"  "<<cr.second<<endl;
+        //     }
+        //     cout<<"idx_n2.first:"<<int(idx_n2.first)<<" PVBs_.size():"<<PVBs_.size()<<endl;
+        //     cout<<"idx_n2.second:"<<int(idx_n2.second)<<" PVBs_[idx_n2.first]->vox_.size():"<<PVBs_[idx_n2.first]->vox_.size()<<endl;
+        //     StopageDebug("idx_n2.first >= PVBs_.size() || idx_n2.second >= PVBs_[idx_n2.first]->vox_.size()");
+        // }
+        if(idx_n2.first >= PVBs_.size() || idx_n2.second >= PVBs_[idx_n2.first]->vox_.size()){
+            StopageDebug("BE2");
+        }
+        vox = &PVBs_[idx_n2.first]->vox_[idx_n2.second];
+        if(!(PVBs_[idx_n2.first]->vox_[idx_n2.second].PvFlags_ & PV_BFS_FRONTIER) && vox->log_odds_ < 0){
             open_list.emplace_back(idx_n2);
             PVBs_[idx_n2.first]->vox_[idx_n2.second].PvFlags_ |= PV_BFS;
         }
@@ -595,8 +660,8 @@ inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list
 
 inline void BlockPointMap::BfsNeighbours(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx){
     Eigen::Vector3i p;
-    p(2) = idx.second / bs_x_(2);
-    p(1) = (idx.second - p(2) * bs_x_(2)) / bs_x_(1);
+    p(2) = idx.second / bs_x_(1);
+    p(1) = (idx.second - p(2) * bs_x_(1)) / bs_x_(0);
     p(0) = idx.second % block_size_(0);
 
     pair<uint32_t, uint16_t> idx_n1, idx_n2;
@@ -662,6 +727,29 @@ inline bool BlockPointMap::LoadRdImgPt(RdImg &img, const Eigen::Vector3d &p){
     pair<uint16_t, uint16_t> idx;
     if(Pos2ImgIdx(idx, p)){
         float r = p(0) * p(0) + p(1) * p(1) + p(2) * p(2);
+        // if(idx.first >= img.depth_.size()){
+        //     cout<<"idx.first:"<<int(idx.first)<<endl;
+        //     cout<<"img.depth_.size():"<<img.depth_.size()<<endl;
+        //     double theta, psi;
+        //     psi = atan2(p(2), sqrt(p(0) * p(0) + p(1) * p(1)));
+        //     if(abs(psi) > sing_ang_) return false; // singular point
+            
+        //     psi += M_PI_2;
+        //     theta = atan2(p(1), p(0)) + M_PI;
+        //     cout<<"p:"<<p.transpose()<<endl;
+        //     cout<<"theta:"<<theta<<endl;
+        //     cout<<"psi:"<<psi<<endl;
+            
+        //     idx.first = dtheta_inv_ * theta;
+        //     idx.second = dpsi_inv_ * psi;
+  
+        //     StopageDebug("LoadRdImgPt, idx.first >= img.depth_");
+        // }
+        // if(idx.second >= img.depth_[idx.first].size()){
+        //     cout<<"idx.second:"<<int(idx.second)<<endl;
+        //     cout<<"img.depth_.size():"<<img.depth_[idx.first].size()<<endl;
+        //     StopageDebug("LoadRdImgPt, idx.second >= img.depth_[idx.first].size()");
+        // }
         float d2 = img.depth_[idx.first][idx.second];
         if(d2 < -0.01){
             img.depth_[idx.first][idx.second] = r;
@@ -683,8 +771,8 @@ inline bool BlockPointMap::Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen
     psi += M_PI_2;
     theta = atan2(p(1), p(0)) + M_PI;
     
-    idx.first = dtheta_inv_ * theta;
-    idx.second = dpsi_inv_ * psi;
+    idx.first = dpsi_inv_ * psi;
+    idx.second = dtheta_inv_ * theta;
     return true;
 }
 
@@ -708,6 +796,12 @@ inline std_msgs::ColorRGBA BlockPointMap::Getcolor(const double &z){
         color.b = color_list_[hieghtf].b*(1.0-gain) + color_list_[hieghtc].b*gain;
     }
     return color;
+}
+
+inline void BlockPointMap::StopageDebug(string c){
+    std::cout << "\033[0;31m "<<c<<" \033[0m" << std::endl;    
+    // ros::shutdown();
+    getchar();
 }
 
 #endif

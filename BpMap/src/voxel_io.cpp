@@ -5,7 +5,7 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     if(GB->PvbFlags_ & PVB_EMPTY) return false; // dont save empty GB
 
     if(!GB->PvbFlags_ & PVB_SHOW) {
-        show_blocks_.emplace_back(bid);
+        // show_blocks_.emplace_back(bid);
     }
     float thr_min = thr_min_ - 1e-3;
     string p = map_path_ + "/" + to_string(bid);
@@ -25,6 +25,7 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     
     uint64_t idx;
     float lo;
+    double free_thr = thr_min - 1e-3;
     for(int i = 0, j = 0; i < data_size; i++){
         for(int k = 0; k < 4; k++){
             if(j >= voxel_num){
@@ -34,20 +35,20 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
 
                 lo = GB->vox_[j].log_odds_;
 
-                if(lo > 0) {
-                    idx = LocalId2GlobalId(j, GB);
+                if(lo >= 0) {
+                    // idx = LocalId2GlobalId(j, GB);
+
+                    data_seg[k] = 1;
+                    // changed_pts_.erase(idx);
+                }
+                else if(lo > free_thr) {
+
+                    // idx = LocalId2GlobalId(j, GB);
+                    // changed_pts_.erase(idx);
                     if(GB->vox_[j].PvFlags_ & PV_FRONTIER){
                         data_seg[k] = 3;
                     }
-                    else{
-                        data_seg[k] = 1;
-                    }
-                    // changed_pts_.erase(idx);
-                }
-                else if(lo > thr_min) {
-                    idx = LocalId2GlobalId(j, GB);
-                    // changed_pts_.erase(idx);
-                    data_seg[k] = 2;
+                    else data_seg[k] = 2;
                 }
                 else {
                     data_seg[k] = 0;
@@ -80,7 +81,7 @@ bool BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     int voxel_num = block_size_(0) * block_size_(1) * block_size_(2);
     GB->Reset(voxel_num);
     GB->id_ = bid;
-    int data_size = ceil(voxel_num / 5);
+    int data_size = ceil(voxel_num / 4);
     uint8_t data[data_size];
     std::ifstream infile(p.c_str(), ios::binary);
     if(!infile.is_open()){ // not exist, use unknown 
@@ -94,31 +95,38 @@ bool BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     // int u = 0, o = 0, f = 0;
     // GB->state_ = MIXED;
     uint64_t idx;
-    uint8_t data_seg[5];
+    uint8_t data_seg[4];
     for(int i = 0, j = 0; i < data_size; i++){
         DecodeVoxel(data[i], data_seg);
-        for(int k = 0; k < 5; k++){
+        for(int k = 0; k < 4; k++){
             if(j >= voxel_num){
                 // do nothing
             }
             else{
                 if(data_seg[k] == 0) {
-                    idx = LocalId2GlobalId(j, GB);
+                    // idx = LocalId2GlobalId(j, GB);
                     // changed_pts_.insert({idx, {1, 0}});
-                    GB->vox_[j].log_odds_ = thr_max;
+                    GB->vox_[j].log_odds_ = unk;
+                    GB->occ_idx_.emplace_back(j);
                     // o++;
                 }
                 else if(data_seg[k] == 1) {
-                    idx = LocalId2GlobalId(j, GB);
+                    // idx = LocalId2GlobalId(j, GB);
                     // changed_pts_.insert({idx, {0, 0}});
-                    GB->vox_[j].log_odds_ = thr_min;
+                    GB->vox_[j].log_odds_ = thr_max;
+                    // StopageDebug("load occ");
                     // GB->odds_log_[j] = thr_min;
                     // f++;
                 }
+                else if(data_seg[k] == 3) {
+                    // idx = LocalId2GlobalId(j, GB);
+                    GB->vox_[j].PvFlags_ |= PV_FRONTIER;
+                    GB->vox_[j].log_odds_ = thr_min;
+                    GB->fron_idx_.emplace_back(j);
+                }
                 else {
                     // GB->odds_log_[j] = unk;
-                    GB->vox_[j].log_odds_ = unk;
-
+                    GB->vox_[j].log_odds_ = thr_min;
                     // u++;
                 }
             }
@@ -127,7 +135,7 @@ bool BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     }
 
     GB->PvbFlags_ |= PVB_SHOW;
-    show_blocks_.emplace_back(bid);
+    // show_blocks_.emplace_back(bid);
     // GB->show_ = true;
     // mtx_.lock();
     // cout<<"reload add change:"<<bid<<endl;

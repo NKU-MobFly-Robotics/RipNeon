@@ -14,6 +14,8 @@ ros::Publisher odom_pub_, pcl_pub_;
 void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
                             const nav_msgs::OdometryConstPtr& odom){
     double tc = ros::WallTime::now().toSec();
+    Eigen::Vector3d p(odom->pose.pose.position.x, odom->pose.pose.position.y, odom->pose.pose.position.z);
+    BPM_->ResetLocalMap(p);
     BPM_->SetPose(odom->pose.pose);
     BPM_->InsertPts(pcl);
     cout<<"update t:"<<ros::WallTime::now().toSec() - tc<<endl;

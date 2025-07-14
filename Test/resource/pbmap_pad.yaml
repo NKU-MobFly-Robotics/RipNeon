@@ -18,7 +18,7 @@ PointBlock/LocalBlockNumY: 18
 PointBlock/LocalBlockNumZ: 18
 PointBlock/resolution: 0.25
 PointBlock/world_frame_pts: true
-PointBlock/occ_max: 0.95
+PointBlock/occ_max: 0.98
 PointBlock/occ_min: 0.45
 PointBlock/pro_miss_free: 0.65
 PointBlock/inflate_scale: 0.5

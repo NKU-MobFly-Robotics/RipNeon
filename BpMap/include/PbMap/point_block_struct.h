@@ -48,6 +48,8 @@ enum VoxelState{
 
 
 #define PV_BFS_OCC 12
+#define PV_FRONTIER_BFS 5
+#define PV_BFS_FRONTIER 20
 
 
 #define PV_RESET_FRONTIER 254
