@@ -7,7 +7,6 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     if(!GB->PvbFlags_ & PVB_SHOW) {
         // show_blocks_.emplace_back(bid);
     }
-    float thr_min = thr_min_ - 1e-3;
     string p = map_path_ + "/" + to_string(bid);
 
     int voxel_num = block_size_(0) * block_size_(1) * block_size_(2);
@@ -25,7 +24,7 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     
     uint64_t idx;
     float lo;
-    double free_thr = thr_min - 1e-3;
+    int cu = 0, co = 0, cf = 0, cff = 0;
     for(int i = 0, j = 0; i < data_size; i++){
         for(int k = 0; k < 4; k++){
             if(j >= voxel_num){
@@ -39,18 +38,24 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
                     // idx = LocalId2GlobalId(j, GB);
 
                     data_seg[k] = 1;
+                    // co++;
                     // changed_pts_.erase(idx);
                 }
-                else if(lo > free_thr) {
+                else if(lo > free_thr_) {
 
                     // idx = LocalId2GlobalId(j, GB);
                     // changed_pts_.erase(idx);
                     if(GB->vox_[j].PvFlags_ & PV_FRONTIER){
+                        // cff++;
                         data_seg[k] = 3;
                     }
-                    else data_seg[k] = 2;
+                    else {
+                        // cf++;
+                        data_seg[k] = 2;
+                    }
                 }
                 else {
+                    // cu++;
                     data_seg[k] = 0;
                 }
             }
@@ -58,6 +63,14 @@ bool BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
         }
         data[i] = EncodeVoxel(data_seg);
     }
+    // for(auto d : data){
+    //     cout<<int(d)<<endl;
+    // }
+    // cout<<"co:"<<co<<endl;
+    // cout<<"cf:"<<cf<<endl;
+    // cout<<"cff:"<<cff<<endl;
+    // cout<<"cu:"<<cu<<endl;
+    // StopageDebug("save");
     outfile.write(reinterpret_cast<char*>(&data), sizeof(uint8_t[data_size]));
     outfile.close();
     return true;
@@ -72,14 +85,14 @@ bool BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
         return false;
     }
 
-    float thr_max = thr_max_ - 1e-3, thr_min = thr_min_ + 1e-3, unk = thr_min_ - 999.0;
+    float thr_max = thr_max_ - 1e-3;
     string p = map_path_ + "/" + to_string(bid);
     // mtx_.unlock();
     GB->origin_ = Id2BlockIdx3(bid).cwiseProduct(block_size_);
 
-
     int voxel_num = block_size_(0) * block_size_(1) * block_size_(2);
-    GB->Reset(voxel_num);
+    float loggodds_init = thr_min_ - 100.0;
+    GB->Reset(voxel_num, loggodds_init);
     GB->id_ = bid;
     int data_size = ceil(voxel_num / 4);
     uint8_t data[data_size];
@@ -106,14 +119,14 @@ bool BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
                 if(data_seg[k] == 0) {
                     // idx = LocalId2GlobalId(j, GB);
                     // changed_pts_.insert({idx, {1, 0}});
-                    GB->vox_[j].log_odds_ = unk;
-                    GB->occ_idx_.emplace_back(j);
+                    GB->vox_[j].log_odds_ = loggodds_init;
                     // o++;
                 }
                 else if(data_seg[k] == 1) {
                     // idx = LocalId2GlobalId(j, GB);
                     // changed_pts_.insert({idx, {0, 0}});
                     GB->vox_[j].log_odds_ = thr_max;
+                    GB->occ_idx_.emplace_back(j);
                     // StopageDebug("load occ");
                     // GB->odds_log_[j] = thr_min;
                     // f++;
@@ -121,12 +134,12 @@ bool BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
                 else if(data_seg[k] == 3) {
                     // idx = LocalId2GlobalId(j, GB);
                     GB->vox_[j].PvFlags_ |= PV_FRONTIER;
-                    GB->vox_[j].log_odds_ = thr_min;
+                    GB->vox_[j].log_odds_ = thr_min_;
                     GB->fron_idx_.emplace_back(j);
                 }
                 else {
                     // GB->odds_log_[j] = unk;
-                    GB->vox_[j].log_odds_ = thr_min;
+                    GB->vox_[j].log_odds_ = thr_min_;
                     // u++;
                 }
             }

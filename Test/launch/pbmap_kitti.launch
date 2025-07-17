@@ -1,0 +1,10 @@
+<launch>
+    <node name="pbmap_test" pkg="Test" type="pbmap_test" output="screen">
+        <rosparam command="load" file="$(find PbMap)/color/Paranoid.yaml" />
+        <rosparam command="load" file="$(find Test)/resource/pbmap_kitti.yaml" />
+        <remap from="/pcl" to="/velodyne_points"/>
+        <remap from="/odom" to="/odometry_gt"/>
+    </node>
+
+    <node name="rvizvisualisation" pkg="rviz" type="rviz" output="screen" args="-d $(find Test)/rviz/pbmap.rviz" />
+</launch>

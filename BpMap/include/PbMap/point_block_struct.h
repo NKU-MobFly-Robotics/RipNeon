@@ -49,7 +49,7 @@ enum VoxelState{
 
 #define PV_BFS_OCC 12
 #define PV_FRONTIER_BFS 5
-#define PV_BFS_FRONTIER 20
+#define PV_BFS_PREFRONTIER 20
 
 
 #define PV_RESET_FRONTIER 254
@@ -65,6 +65,12 @@ struct PointVox{
     PointVox():
     inf_num_(0),
     log_odds_(0),
+    PvFlags_(0),
+    pts_{}{
+    }
+    PointVox(float &d):
+    inf_num_(0),
+    log_odds_(d),
     PvFlags_(0),
     pts_{}{
     }
@@ -96,8 +102,8 @@ struct RdImg{
 struct PV_Block{
     PV_Block() {};
     ~PV_Block() {};
-    void Reset(int r){
-        vox_.resize(r);
+    void Reset(int r, float &l){
+        vox_.resize(r, l);
         occ_idx_.clear();
         PvbFlags_ = 0;
     }
