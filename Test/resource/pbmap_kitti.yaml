@@ -6,24 +6,28 @@ PointBlock/show_pts: false
 ### mapping data
 PointBlock/minX: -500.0
 PointBlock/minY: -500.0
-PointBlock/minZ: -2.5
+PointBlock/minZ: -5.0
 PointBlock/maxX: 500.0
 PointBlock/maxY: 500.0
-PointBlock/maxZ: 11.5
-# PointBlock/blockX: 12
-# PointBlock/blockY: 12
-# PointBlock/blockZ: 12
-# PointBlock/LocalBlockNumX: 50 
-# PointBlock/LocalBlockNumY: 50
-# PointBlock/LocalBlockNumZ: 50
-PointBlock/blockX: 10
-PointBlock/blockY: 10
-PointBlock/blockZ: 10
-PointBlock/LocalBlockNumX: 20 
-PointBlock/LocalBlockNumY: 20
-PointBlock/LocalBlockNumZ: 20
+PointBlock/maxZ: 11.0
+
+PointBlock/blockX: 20
+PointBlock/blockY: 20
+PointBlock/blockZ: 20
+PointBlock/LocalBlockNumX: 30 
+PointBlock/LocalBlockNumY: 30
+PointBlock/LocalBlockNumZ: 30
+PointBlock/sensor_max_range: 80.0
+
+# PointBlock/blockX: 20
+# PointBlock/blockY: 20
+# PointBlock/blockZ: 20
+# PointBlock/LocalBlockNumX: 12 
+# PointBlock/LocalBlockNumY: 12
+# PointBlock/LocalBlockNumZ: 12
+# PointBlock/sensor_max_range: 20.0
+
 PointBlock/resolution: 0.25
-PointBlock/sensor_max_range: 20.0
 PointBlock/world_frame_pts: false
 PointBlock/occ_max: 0.98
 PointBlock/occ_min: 0.45

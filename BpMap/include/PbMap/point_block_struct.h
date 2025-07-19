@@ -75,7 +75,7 @@ struct PointVox{
     pts_{}{
     }
     ~PointVox(){}
-    list<Eigen::Vector3d> pts_;
+    list<Eigen::Vector3f> pts_;
     uint8_t inf_num_;
     uint8_t PvFlags_; // 0000 (lidar occ pt)(BFS)(full pts)(frontier)
     float log_odds_;

@@ -15,14 +15,26 @@ ros::Publisher odom_pub_, pcl_pub_;
 ros::Timer usage_timer_;
 struct rusage usage;
 double t_mean = 0, t_max = 0;
-int t_num = 0;
+double t_reload_calculate = 0;
+int t_num = 0, t_r_num = 0;
 void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
                             const nav_msgs::OdometryConstPtr& odom){
+    Eigen::Vector3f p(odom->pose.pose.position.x, odom->pose.pose.position.y, odom->pose.pose.position.z);
+    std::vector<int> indices;
+    pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromROSMsg(*pcl, *points);
+    pcl::removeNaNFromPointCloud(*points, *points, indices);
+
+    double trcost = ros::WallTime::now().toSec();
+    if(BPM_->ResetLocalMap(p)){
+        trcost = ros::WallTime::now().toSec() - trcost;
+        t_reload_calculate = t_reload_calculate * t_r_num + trcost;
+        t_r_num++;
+        t_reload_calculate = t_reload_calculate / t_r_num;
+    }
     double tc = ros::WallTime::now().toSec();
-    Eigen::Vector3d p(odom->pose.pose.position.x, odom->pose.pose.position.y, odom->pose.pose.position.z);
-    BPM_->ResetLocalMap(p);
     BPM_->SetPose(odom->pose.pose);
-    BPM_->InsertPts(pcl);
+    BPM_->InsertPts(points);
     double tcost = ros::WallTime::now().toSec() - tc;
     cout<<"update t:"<<tcost<<endl;
     t_mean = t_mean * t_num + tcost;
@@ -81,7 +93,12 @@ int main(int argc, char** argv){
     BPM_ = new BlockPointMap;
     BPM_->Init(nh, nh_private);
     ros::spin();
-    cout<<"t_max:"<<t_max<<endl;
+    cout<<"t update max:"<<t_max<<endl;
+    cout<<"t update mean:"<<t_mean<<endl;
+    cout<<"t reload mean:"<<t_reload_calculate<<endl;
+    cout<<"t reload+update mean:"<<t_reload_calculate * t_r_num / t_num + t_mean<<endl;
+    cout<<"reload total:"<<t_reload_calculate * t_r_num<<endl;
+    cout<<"update total:"<<t_mean * t_num<<endl;
     cout<<"t_mean:"<<t_mean<<endl;
     delete BPM_;
     return 0;
