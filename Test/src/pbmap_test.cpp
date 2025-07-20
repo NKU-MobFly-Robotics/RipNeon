@@ -96,10 +96,12 @@ int main(int argc, char** argv){
     cout<<"t update max:"<<t_max<<endl;
     cout<<"t update mean:"<<t_mean<<endl;
     cout<<"t reload mean:"<<t_reload_calculate<<endl;
+    cout<<"t reload upmean:"<<t_reload_calculate * t_r_num / t_num<<endl;
     cout<<"t reload+update mean:"<<t_reload_calculate * t_r_num / t_num + t_mean<<endl;
     cout<<"reload total:"<<t_reload_calculate * t_r_num<<endl;
     cout<<"update total:"<<t_mean * t_num<<endl;
-    cout<<"t_mean:"<<t_mean<<endl;
+    cout<<"t_num:"<<t_num<<endl;
+    cout<<"t_r_num:"<<t_r_num<<endl;
     delete BPM_;
     return 0;
 }

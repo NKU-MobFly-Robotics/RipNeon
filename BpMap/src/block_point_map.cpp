@@ -413,23 +413,25 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     }
 
     // add out block to list
-    // std::vector<std::thread> threads_w;
-    // for(int i = 0; i < thread_num_; i++){
-    //     threads_w.emplace_back(&BlockPointMap::SaveDataThread, this);
-    // }
-    // for(auto &t : threads_w){
-    //     t.join();
-    // }
-
-    for(auto &b : out_idxs_){
-        int id = GetBlockId(b);
-        int lid = GetLocalBlockId(b);
-
-        if(id < 0) { // out map, dont save
-            continue;
-        }
-        SaveData(id, PVBs_[lid]);
+    ROS_WARN("save0");
+    std::vector<std::thread> threads_w;
+    for(int i = 0; i < thread_num_; i++){
+        threads_w.emplace_back(&BlockPointMap::SaveDataThread, this);
     }
+    for(auto &t : threads_w){
+        t.join();
+    }
+    ROS_WARN("save1");
+
+    // for(auto &b : out_idxs_){
+    //     int id = GetBlockId(b);
+    //     int lid = GetLocalBlockId(b);
+
+    //     if(id < 0) { // out map, dont save
+    //         continue;
+    //     }
+    //     SaveData(id, PVBs_[lid]);
+    // }
 
     local_origin_ = new_origin;
     local_origin_idx_ = new_origin_idx;
@@ -447,11 +449,36 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     for(auto &ci : change_list){
         PVBs_[ci.first] = ci.second;
     }
-
-    for(auto &bid: new_idxs_){
-        int lid = GetLocalBlockId(bid.second);
-        ReadData(bid.first, PVBs_[lid]);
+    // for(auto &bid: new_idxs_){
+    //     int lid = GetLocalBlockId(bid.second);
+    //     cout<<"or new:"<<PVBs_[lid]->origin_.transpose()<<endl;
+    //     cout<<"lid:"<<lid<<endl;
+    // }
+    // ReadDataThread();
+    std::vector<std::thread> threads_r;
+    for(int i = 0; i < thread_num_; i++){
+        threads_r.emplace_back(&BlockPointMap::ReadDataThread, this);
     }
+    for(auto &t : threads_r){
+        t.join();
+    }
+
+
+    // for(auto &bid: new_idxs_){
+    //     int lid = GetLocalBlockId(bid.second);
+    //     ReadData(bid.first, PVBs_[lid]);
+    // }
+    // for(int i = 0; i < PVBs_.size(); i++){
+    //     Eigen::Vector3i pi((PVBs_[i]->origin_(0)) / block_size_(0), 
+    //         (PVBs_[i]->origin_(1)) / block_size_(1), 
+    //         (PVBs_[i]->origin_(2)) / block_size_(2));
+    //     if(i != GetLocalBlockId(pi)){
+    //         cout<<"i:"<<i<<" li:"<<GetLocalBlockId(pi)<<endl;
+    //         cout<<"or:"<<PVBs_[i]->origin_.transpose()<<endl;
+    //         cout<<"pi:"<<pi.transpose()<<endl;
+    //         StopageDebug("i != GetLocalBlockId(PVBs_[i]->origin_");
+    //     }
+    // }
     cout<<"read write cost t:"<<ros::WallTime::now().toSec() - t0<<endl;
     return true;
 }

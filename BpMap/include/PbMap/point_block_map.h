@@ -390,7 +390,7 @@ inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const int &id){
     Eigen::Vector3i p;
     p(0) = id % block_num_(0);
     p(1) = ((id - p(0))/block_num_(0)) % block_num_(1);
-    p(2) = ((id - p(0)) - p(1)*block_num_(0))/bn_x_(0);
+    p(2) = ((id - p(0)) - p(1)*block_num_(0))/bn_x_(1);
     return p;
 }
 
