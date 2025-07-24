@@ -4,37 +4,51 @@ PointBlock/show_voxel: true
 PointBlock/show_pts: false
 
 ### mapping data
-PointBlock/minX: -500.0
-PointBlock/minY: -500.0
-PointBlock/minZ: -2.5
-PointBlock/maxX: 500.0
-PointBlock/maxY: 500.0
-PointBlock/maxZ: 20.5
-PointBlock/blockX: 10
-PointBlock/blockY: 10
-PointBlock/blockZ: 10
-PointBlock/LocalBlockNumX: 18 
-PointBlock/LocalBlockNumY: 18
-PointBlock/LocalBlockNumZ: 18
+PointBlock/minX: -3000.0
+PointBlock/minY: -2000.0
+PointBlock/minZ: -100.5
+PointBlock/maxX: 3000.0
+PointBlock/maxY: 2000.0
+PointBlock/maxZ: 100.5
+PointBlock/blockX: 20
+PointBlock/blockY: 20
+PointBlock/blockZ: 20
+PointBlock/LocalBlockNumX: 10 
+PointBlock/LocalBlockNumY: 10
+PointBlock/LocalBlockNumZ: 10
 PointBlock/resolution: 0.25
 PointBlock/sensor_max_range: 20.0
 PointBlock/world_frame_pts: true
-PointBlock/occ_max: 0.98
+PointBlock/occ_max: 0.95
 PointBlock/occ_min: 0.45
 PointBlock/pro_miss_free: 0.65
 PointBlock/inflate_scale: 0.5
-PointBlock/Path: /home/charliedog/rosprojects/Point_DTG/map
-PointBlock/thread_num: 5
+PointBlock/Path: /home/charliedog/rosprojects/MyLife/map
+PointBlock/thread_num: 8
+
 
 ### points lidar image
-PointBlock/Dtheta: 0.2
-PointBlock/Dpsi: 0.2
+PointBlock/Dtheta: 0.05
+PointBlock/Dpsi: 0.05
 
 ### statistic
-PointBlock/statistic_v: false
+PointBlock/statistic_v: true
 Exp/maxX: 0.0
 Exp/maxY: 0.0
 Exp/maxZ: 0.0
 Exp/minX: 0.0
 Exp/minY: 0.0
 Exp/minZ: 0.0
+
+Computation/dir: /home/charliedog/data/Mapping/MyLife
+Computation/data_num: 0
+
+Computation/vdata_num: 8
+Computation/vdata_name0: update
+Computation/vdata_name1: reset_img
+Computation/vdata_name2: iter_pts
+Computation/vdata_name3: occ_frontier
+Computation/vdata_name4: bfs
+Computation/vdata_name5: frontier_detect
+Computation/vdata_name6: other
+Computation/vdata_name7: read_write

@@ -32,6 +32,7 @@
 #include <visualization_msgs/MarkerArray.h>
 
 #include <PbMap/point_block_struct.h>
+#include <data_statistics/computation_statistician.h>
 
 using namespace std;
 using namespace PointBlockStruct;
@@ -250,6 +251,7 @@ private:
     bool stat_;
     uint64_t stat_n_;
     Eigen::Vector3f stat_upbd_, stat_lowbd_;
+    ComputationStatistician CS_;
 
 };
 

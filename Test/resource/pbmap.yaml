@@ -27,8 +27,8 @@ PointBlock/Path: /home/charliedog/rosprojects/Point_DTG/map
 PointBlock/thread_num: 5
 
 ### points lidar image
-PointBlock/Dtheta: 0.04
-PointBlock/Dpsi: 0.04
+PointBlock/Dtheta: 0.05
+PointBlock/Dpsi: 0.05
 
 ### statistic
 PointBlock/statistic_v: false
@@ -38,3 +38,16 @@ Exp/maxZ: 0.0
 Exp/minX: 0.0
 Exp/minY: 0.0
 Exp/minZ: 0.0
+
+Computation/dir: /home/charliedog/data/Mapping/MyLife
+Computation/data_num: 0
+
+Computation/vdata_num: 8
+Computation/vdata_name0: update
+Computation/vdata_name1: reset_img
+Computation/vdata_name2: iter_pts
+Computation/vdata_name3: occ_frontier
+Computation/vdata_name4: bfs
+Computation/vdata_name5: frontier_detect
+Computation/vdata_name6: other
+Computation/vdata_name7: read_write

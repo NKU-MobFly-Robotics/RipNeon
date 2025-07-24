@@ -29,6 +29,8 @@
   <depend>sensor_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>geometry_msgs</depend>
+
+  <depend>data_statistics</depend>
   
   <!-- The export tag contains other, unspecified, tags -->
   <export>

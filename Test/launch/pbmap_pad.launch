@@ -1,9 +1,10 @@
 <launch>
     <node name="pbmap_test" pkg="Test" type="pbmap_test" output="screen">
         <rosparam command="load" file="$(find PbMap)/color/Paranoid.yaml" />
-        <rosparam command="load" file="$(find Test)/resource/pbmap.yaml" />
-        <remap from="/pcl" to="/cloud_registered"/>
-        <remap from="/odom" to="/aft_mapped_to_init"/>
+        <rosparam command="load" file="$(find Test)/resource/pbmap_pad.yaml" />
+        <remap from="/pcl2" to="/current_scan2"/>
+        <remap from="/pcl" to="/current_scan"/>
+        <remap from="/odom" to="/lio_odom"/>
     </node>
 
     <node name="rvizvisualisation" pkg="rviz" type="rviz" output="screen" args="-d $(find Test)/rviz/pbmap.rviz" />
