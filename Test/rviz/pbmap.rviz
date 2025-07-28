@@ -148,7 +148,7 @@ Visualization Manager:
       Name: PointBlock
   Enabled: true
   Global Options:
-    Background Color: 48; 48; 48
+    Background Color: 85; 87; 83
     Default Light: true
     Fixed Frame: world
     Frame Rate: 30
@@ -173,8 +173,8 @@ Visualization Manager:
   Value: true
   Views:
     Current:
-      Class: rviz/XYOrbit
-      Distance: 94.96719360351562
+      Class: rviz/Orbit
+      Distance: 252.28512573242188
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -182,17 +182,17 @@ Visualization Manager:
         Value: false
       Field of View: 0.7853981852531433
       Focal Point:
-        X: 21.457630157470703
-        Y: -16.356565475463867
-        Z: -8.208240615203977e-06
+        X: 17.175413131713867
+        Y: 0.40064722299575806
+        Z: 51.63161849975586
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.1297967433929443
+      Pitch: 1.1597965955734253
       Target Frame: <Fixed Frame>
-      Yaw: 0.4749177098274231
+      Yaw: 6.051280498504639
     Saved: ~
 Window Geometry:
   Displays:

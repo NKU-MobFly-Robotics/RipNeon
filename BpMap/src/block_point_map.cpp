@@ -83,9 +83,11 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     bs_x_(1) = block_size_(1) * block_size_(0);
     bs_x_(2) = block_size_(0) * block_size_(1) * block_size_(2);
 
-    // if(bs_x_(2) >= 65536){
-    //     ROS_ERROR("")
-    // }
+    if(bs_x_(2) >= 65536){
+        ROS_ERROR("block_size_(0) * block_size_(1) * block_size_(2) >= 2^16 too many voxels in one block");
+        ros::shutdown();
+        return;
+    }
 
     res_inv_ = 1.0 / resolution_;
 
@@ -235,6 +237,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     cout<<"local_upbd_:"<<local_upbd_.transpose()<<endl;
     cout<<"local_lowbd_:"<<local_lowbd_.transpose()<<endl;
     cout<<"update_upbd_:"<<update_upbd_.transpose()<<endl;
+    cout<<"bline_margin_:"<<bline_margin_.transpose()<<endl;
     cout<<"update_lowbd_:"<<update_lowbd_.transpose()<<endl;
     cout<<"local_up_idx_:"<<local_up_idx_.transpose()<<endl;
     cout<<"local_origin_idx_:"<<local_origin_idx_.transpose()<<endl;
@@ -288,6 +291,9 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
         show_vox_, true);
 	nh_private_.param(ns + "/PointBlock/show_pts", 
         show_pts_, false);
+	nh_private_.param(ns + "/PointBlock/show_frontier", 
+        show_fontier_, false);
+
 
 	std_msgs::ColorRGBA color;
     colorhsize_ = (map_upbd_(2) - origin_(2)) / (CG.size() - 1);
@@ -349,13 +355,15 @@ void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
 
 bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     double t0 = ros::WallTime::now().toSec();
-    Eigen::Vector3f new_origin;
+    Eigen::Vector3f new_origin, minus_half_blk_, add_half_blk_;
     Eigen::Vector3i new_origin_idx, new_up_idx, it, diff;
 
     for(int dim = 0; dim < 3; dim++){
-        if(p(dim) + 0.5f*local_scale_(dim) >= map_upbd_(dim)) new_origin(dim) = map_upbd_(dim) - local_scale_(dim) + 1e-3f;
-        else if(p(dim) - 0.5f*local_scale_(dim) <= map_lowbd_(dim)) new_origin(dim) = map_lowbd_(dim)+1e-3f;
-        else new_origin(dim) = p(dim) - local_scale_(dim) * 0.5f;
+        minus_half_blk_(dim) = floor(local_block_num_(dim) * 0.5) * blockscale_(dim);
+        add_half_blk_(dim) = local_block_num_(dim) - minus_half_blk_(dim);
+        if(p(dim) + add_half_blk_(dim) >= map_upbd_(dim)) new_origin(dim) = map_upbd_(dim) - local_scale_(dim) + 1e-3f;
+        else if(p(dim) - minus_half_blk_(dim) <= map_lowbd_(dim)) new_origin(dim) = map_lowbd_(dim)+1e-3f;
+        else new_origin(dim) = p(dim) - minus_half_blk_(dim);
     }
 
     if(!GetBlock3Id(new_origin, new_origin_idx)){
@@ -370,6 +378,8 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
         return false;
     }
     new_origin = new_origin_idx.cast<float>().cwiseProduct(blockscale_) + origin_;
+    // cout<<"new_origin1:"<<new_origin.transpose()<<endl;
+
     new_up_idx = new_origin_idx + local_block_num_ - Eigen::Vector3i::Ones();
 
     diff = new_origin_idx - local_origin_idx_;
@@ -487,7 +497,7 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     cout<<"read write cost t:"<<ros::WallTime::now().toSec() - t0<<endl;
     if(stat_){
         t0 = ros::WallTime::now().toSec() - t0;
-        CS_.SetVolume(t0, 7);
+        CS_.SetVolume(t0, t_msg_, 7);
     }
     return true;
 }
@@ -509,7 +519,7 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
         }    
     }
 
-    new_occ_.clear(), delete_occ_.clear(), new_free_.clear(), new_frontier_.clear(), delete_frontier_.clear();
+    // new_occ_.clear(), delete_occ_.clear(), new_free_.clear(), new_frontier_.clear(), delete_frontier_.clear();
 
     // vector<Eigen::Vector3f> debug_occ;
     // vector<Eigen::Vector3f> debug_free_cast;
@@ -572,21 +582,29 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
 
                 vox = &PVBs_[idx.first]->vox_[idx.second];
                 if(vox->PvFlags_ & PV_FRONTIER){
-                    delete_frontier_.emplace_back(idx);
+                    // delete_frontier_.emplace_back(idx);
                     vox->PvFlags_ &= PV_RESET_FRONTIER;
                 }
-                if(vox->PvFlags_ & PV_FULL){
-                    vox->pts_.pop_front();
-                }
-                else{
-                    if(vox->pts_.size() + 1 >= pts_num_){
-                        vox->PvFlags_ |= PV_FULL;
-                    }
-                }
+                // if(vox->PvFlags_ & PV_FULL){
+                //     vox->pts_.pop_front();
+                // }
+                // else{
+                //     if(vox->pts_.size() + 1 >= pts_num_){
+                //         vox->PvFlags_ |= PV_FULL;
+                //     }
+                // }
                 // cout<<"pcl_it3"<<endl;
 
                 if(!(vox->PvFlags_ & PV_OCC)){
                     occ_list.emplace_back(idx);
+                    // Eigen::Vector3f ppp;
+                    // ppp = Id2LocalPos(PVBs_[idx.first]->origin_, idx.second);
+                    // if((ppp - pt_w).norm() > resolution_){
+                    //     cout<<"ppp:"<<ppp.transpose()<<endl;
+                    //     cout<<"pt_w:"<<pt_w.transpose()<<endl;
+                    //     StopageDebug("error ppp - pt_w");
+                    // }
+
                     expanded_list.emplace_back(idx);
                     BfsExpand(open_list, idx);
                     // if(vox->log_odds_ < 0.0){
@@ -595,8 +613,9 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
                     vox->log_odds_ = thr_max_;
                     vox->PvFlags_ |= PV_BFS_OCC;
                     PVBs_[idx.first]->PvbFlags_ &= PVB_RESET_EMPTY;
+                    // PVBs_[idx.first]->PvbFlags_ |= PVB_OCC;
                 }
-                vox->pts_.emplace_back(pt_w);
+                // vox->pts_.emplace_back(pt_w);
 
                 Point_up(0) = max(Point_up(0), pt_w(0));
                 Point_up(1) = max(Point_up(1), pt_w(1));
@@ -618,6 +637,12 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
             }
         }
     }
+
+    // for(auto o : occ_list){
+    //     if(PVBs_[o.first]->id_ == 2823780){
+    //         cout<<"occ1:"<<o.second<<endl;
+    //     }
+    // }
     // cout<<"cast_free_list:"<<cast_free_list.size()<<endl;
     // ROS_WARN("InsertPts2");
 
@@ -646,11 +671,14 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
         vox->PvFlags_ |= PV_BFS;
         expanded_list.emplace_back(idx_f);
         BfsExpand(open_list, idx_f);
+        if(vox->log_odds_ >= 0) occ_list.emplace_back(idx_f);
+
+        // PVBs_[idx.first]->PvbFlags_ |= PVB_OCC;
 
         if(vox->log_odds_ < free_thr_){ // uknown 2 free
             PVBs_[idx_f.first]->PvbFlags_ &= PVB_RESET_EMPTY;
             vox->log_odds_ = thr_min_;
-            new_free_.emplace_back(idx_f);
+            // new_free_.emplace_back(idx_f);
         }
     }
     // ROS_WARN("InsertPts3");
@@ -665,14 +693,16 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
     Eigen::Vector3f fc_upbd, fc_lowbd; // frontier check bbx
     Eigen::Vector3f update_upbd, update_lowbd, update_center, update_scale, update_thresh; // update bbx
     Eigen::Vector3f block_center; // update bbx
+    Eigen::Vector3f half_bs =  blockscale_ * 0.5f;
 
     for(int dim = 0; dim < 3; dim++){ // get update bbx
         update_upbd(dim) = min(update_upbd_(dim), Point_up(dim) + resolution_*2);
         update_lowbd(dim) = max(update_lowbd_(dim), Point_low(dim) - resolution_*2);
         update_center(dim) = (update_upbd(dim) + update_lowbd(dim)) * 0.5f;
         update_scale(dim) = update_upbd(dim) - update_lowbd(dim);
-        update_thresh(dim) = update_scale(dim) + blockscale_(dim) * 0.5f;
+        update_thresh(dim) = update_scale(dim) + half_bs(dim);
     }
+
 
     fc_upbd = update_upbd + Eigen::Vector3f::Ones() * resolution_;
     fc_lowbd = update_lowbd - Eigen::Vector3f::Ones() * resolution_;
@@ -681,8 +711,8 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
             float r = 0.0;
             bool next_blk = false;
             for(int dim = 0; dim < 3; dim++){
-                block_center(dim) = blk->origin_(dim) * resolution_ + origin_(dim) + blockscale_(dim) * 0.5f;
-                r += pow(max(0.0f, abs(sen_tra_(dim) - (blockscale_(dim) * 0.5f + blk->origin_(dim) * resolution_ + origin_(dim)))), 2);
+                block_center(dim) = blk->origin_(dim) * resolution_ + origin_(dim) + half_bs(dim);
+                r += pow(max(0.0f, abs(sen_tra_(dim) - (block_center(dim))) - half_bs(dim)), 2);
                 if(abs(block_center(dim) - update_center(dim)) > update_thresh(dim)){
                     // idx.first++;
                     next_blk = true;
@@ -690,15 +720,31 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
                 }
             }
             if(next_blk){
+                // if(blk->id_ == 2823780){
+                //     cout<<"next_blk"<<endl;
+                // }
                 idx.first++;
                 continue;
             }
             if(r > sr2){
+                // if(blk->id_ == 2823780){
+                //     cout<<"r > sr2"<<endl;
+                //     cout<<"r:"<<r<<endl;
+                //     cout<<"sr2:"<<sr2<<endl;
+                //     cout<<"sen_tra_:"<<sen_tra_.transpose()<<endl;
+                //     for(int dim = 0; dim < 3; dim++){
+                //        cout<<"dp:"<<max(0.0f, abs(sen_tra_(dim) - (half_bs(dim) + blk->origin_(dim) * resolution_ + origin_(dim))) - half_bs(dim))<<endl;
+                //     }
+                //     cout<<"center:"<<(half_bs + blk->origin_.cast<float>() * resolution_ + origin_).transpose()<<endl;
+                // }
                 idx.first++;
                 continue;
             }
         }
 
+        // if(blk->id_ == 2823780){
+        //     cout<<"it target blk"<<endl;
+        // }
         /** check occ pts **/
         for(auto &p : blk->occ_idx_){
             // if(p >= blk->vox_.size()){
@@ -730,7 +776,7 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
                 BfsExpand(open_list, idx);
                 if(vox->log_odds_ < 0.0){
                     vox->log_odds_ = max(vox->log_odds_, thr_min_);
-                    vox->pts_.clear();
+                    // vox->pts_.clear();
                     vox->PvFlags_ &= PV_RESET_FULL;
                     // delete_occ_.emplace_back(idx);
                     // new_free_.emplace_back(idx);
@@ -793,7 +839,11 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
     t_bfs_s = ros::WallTime::now().toSec();
     t_iter_occ_and_frontier_s = t_bfs_s - t_iter_occ_and_frontier_s;
 
-
+    // for(auto o : occ_list){
+    //     if(PVBs_[o.first]->id_ == 2823780){
+    //         cout<<"occ2:"<<o.second<<endl;
+    //     }
+    // }
     /*** BFS ***/
     while (!open_list.empty()){
         idx = open_list.back();
@@ -929,23 +979,54 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
     
     ts = ros::WallTime::now().toSec() - ts;
     if(stat_){
-        CS_.SetVolume(ts, 0);
-        CS_.SetVolume(t_reset_img_s, 1);
-        CS_.SetVolume(t_iter_pts_s, 2);
-        CS_.SetVolume(t_iter_occ_and_frontier_s, 3);
-        CS_.SetVolume(t_bfs_s, 4);
-        CS_.SetVolume(t_frontier_s, 5);
+        CS_.SetVolume(ts, t_msg_, 0);
+        CS_.SetVolume(t_reset_img_s, t_msg_, 1);
+        CS_.SetVolume(t_iter_pts_s, t_msg_, 2);
+        CS_.SetVolume(t_iter_occ_and_frontier_s, t_msg_, 3);
+        CS_.SetVolume(t_bfs_s, t_msg_, 4);
+        CS_.SetVolume(t_frontier_s, t_msg_, 5);
         double t_other = ts - t_reset_img_s - t_iter_pts_s - t_iter_occ_and_frontier_s - t_bfs_s - t_frontier_s;
-        CS_.SetVolume(t_other, 6);
+        CS_.SetVolume(t_other, t_msg_, 6);
+
+        // getrusage(RUSAGE_SELF, &usage_);
+        // double mem = usage_.ru_maxrss / 1024.0;
+        double mem = GetMemory() / 1024.0 / 1024.0;
+        CS_.SetVolume(mem, t_msg_, 8);
+        cout<<"-------------------------------------"<<endl;
+        cout<<"memory:"<<mem<<endl;
+        cout<<"update t:"<<ts<<endl;
+        cout<<"reset imd t:"<<t_reset_img_s<<endl;
+        cout<<"iter pts t:"<<t_iter_pts_s<<endl;
+        cout<<"occ and frontier t:"<<t_iter_occ_and_frontier_s<<endl;
+        cout<<"bfs t:"<<t_bfs_s<<endl;
+        cout<<"frontier detection t:"<<t_frontier_s<<endl;
+        t_mean_ = t_mean_ * t_num_ + ts;
+        t_num_++;
+        t_mean_ = t_mean_ / t_num_;
+        cout<<"t_mean_:"<<t_mean_<<endl;
+
+        // DebugShow(); //debug
     }
-    cout<<"update t:"<<ts<<endl;
-    cout<<"reset imd t:"<<t_reset_img_s<<endl;
-    cout<<"iter pts t:"<<t_iter_pts_s<<endl;
-    cout<<"occ and frontier t:"<<t_iter_occ_and_frontier_s<<endl;
-    cout<<"bfs t:"<<t_bfs_s<<endl;
-    cout<<"frontier detection t:"<<t_frontier_s<<endl;
     return true;
 }
+
+double BlockPointMap::GetMemory(){
+    double mem = 0;
+    mem += PVBs_.size() * sizeof(shared_ptr<PV_Block>);
+    // cout<<"mem1:"<<mem / 1024.0 / 1024.0<<endl;
+    mem += PVBs_.size() * sizeof(PV_Block);
+    // cout<<"mem2:"<<mem / 1024.0 / 1024.0<<endl;
+
+    for(auto &b : PVBs_){
+        if(b == NULL) continue;
+        mem += (b->occ_idx_.size() + b->fron_idx_.size()) * sizeof(uint16_t) + b->vox_.size() * sizeof(PointVox);
+    }
+    // cout<<"sizeof(PointVox):"<<sizeof(PointVox)<<endl;
+    // cout<<"mem3:"<<mem / 1024.0 / 1024.0<<endl;
+
+    return mem;
+}
+
 
 void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
     visualization_msgs::MarkerArray mka;
@@ -978,6 +1059,7 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
         /** occ voxels **/
         mka.markers.push_back(mk_c);
         mka.markers.back().id = b->id_*2;
+        // mka.markers.back().id = i*2;
         // cout<<"show2"<<endl;
         // for(uint16_t i = 0; i < b->vox_.size(); i++){
         //     if(b->vox_[i].log_odds_ <= 0) continue;
@@ -1009,18 +1091,94 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
         /** frontier voxels **/
         mka.markers.push_back(mk_c);
         mka.markers.back().id = b->id_*2 + 1;
+        // mka.markers.back().id = i*2 + 1;
         mka.markers.back().color.a = 0.15;
         mka.markers.back().color.g = 1.0;
         // vector<pair<uint32_t, uint16_t>> neighbours;
-        for(auto &p : b->fron_idx_){
-            Pt = Id2LocalPos(b->origin_, p);
-            pt.x = Pt(0);
-            pt.y = Pt(1);
-            pt.z = Pt(2);
-            mka.markers.back().points.push_back(pt);
-            
-        //     if(pt.x > update_lowbd_(0) && pt.x < update_upbd_(0) && pt.y > update_lowbd_(1) && pt.y < update_upbd_(1) &&
-        //             pt.z > update_lowbd_(2) && pt.z < update_upbd_(2)){
+        if(show_fontier_){
+            for(auto &p : b->fron_idx_){
+                Pt = Id2LocalPos(b->origin_, p);
+                pt.x = Pt(0);
+                pt.y = Pt(1);
+                pt.z = Pt(2);
+                mka.markers.back().points.push_back(pt);
+                
+            //     if(pt.x > update_lowbd_(0) && pt.x < update_upbd_(0) && pt.y > update_lowbd_(1) && pt.y < update_upbd_(1) &&
+            //             pt.z > update_lowbd_(2) && pt.z < update_upbd_(2)){
+            //         neighbours.clear();
+            //         pair<uint32_t, uint16_t> ptx;
+            //         ptx.first = i;
+            //         ptx.second = p;
+            //         BfsNeighbours(neighbours, ptx);
+            //         bool find_u = false;
+            //         for(auto n : neighbours){
+            //             if(n.first >= PVBs_.size() || n.second >= PVBs_[n.first]->vox_.size()){
+            //                 cout<<"n:"<<n.first<<" "<<n.second<<endl;
+            //                 cout<<"ptx:"<<ptx.first<<" "<<ptx.second<<endl;
+            //                 cout<<"Pt:"<<Pt.transpose()<<endl;
+            //                 cout<<"update_upbd_:"<<update_upbd_.transpose()<<endl;
+            //                 cout<<"update_lowbd_:"<<update_lowbd_.transpose()<<endl;
+            //                 StopageDebug("out frontier");
+            //             }
+            //             if(PVBs_[n.first]->vox_[n.second].log_odds_ < free_thr_){
+            //                 find_u = true;
+            //                 break;
+            //             }
+            //         }
+            //         if(!find_u){
+            //             cout<<"update_upbd_:"<<update_upbd_.transpose()<<endl;
+            //             cout<<"update_lowbd_:"<<update_lowbd_.transpose()<<endl;
+            //             cout<<"Pt:"<<Pt.transpose()<<endl;
+            //             for(auto n : neighbours){
+            //                 cout<<"nei:"<<Id2LocalPos(PVBs_[n.first]->origin_, n.second).transpose()<<endl;
+            //                 cout<<"logodds:"<<PVBs_[n.first]->vox_[n.second].log_odds_<<endl;
+            //             }
+            //             StopageDebug("invalid frontier");
+            //         }
+            //     }
+            }
+        }
+        if(mka.markers.back().points.size() == 0){
+            mka.markers.back().action = visualization_msgs::Marker::DELETE;
+        }
+        i++;
+
+    }
+    if(mka.markers.size() > 0) vox_pub_.publish(mka);
+}
+
+void BlockPointMap::DebugShow(){
+    int i = 0;
+    Eigen::Vector3f Pt;
+    // ROS_WARN("DebugShow");
+    for(auto &b : PVBs_){
+        // if(b->id_ != 2823780) continue;
+        int occ = 0;
+        // cout<<"==occ_idx_:"<<b->occ_idx_.size()<<endl;
+        // cout<<"==bid:"<<b->id_<<endl;
+        for(int j = 0; j < b->vox_.size(); j++){
+            if(b->vox_[j].log_odds_ >= 0){
+                occ++;
+            }
+        }
+
+        if(occ != b->occ_idx_.size()){
+            cout<<"occ:"<<occ<<endl;
+            cout<<"occ_idx_:"<<b->occ_idx_.size()<<endl;
+            cout<<"bid:"<<b->id_<<endl;
+            for(int j = 0; j < b->vox_.size(); j++){
+                if(b->vox_[j].log_odds_ >= 0){
+                    cout<<"b:"<<b->id_<<" v:"<<j<<endl;
+                    // cout<<"log_odds_:"<<b->vox_[j].log_odds_<<endl;
+                }
+            }
+            StopageDebug("occ != occ idx");
+        }
+        // vector<pair<uint32_t, uint16_t>> neighbours;
+        // for(auto &p : b->fron_idx_){
+        //     Pt = Id2LocalPos(b->origin_, p);
+        //     if(Pt(0) > update_lowbd_(0) && Pt(0) < update_upbd_(0) && Pt(1) > update_lowbd_(1) && Pt(1) < update_upbd_(1) &&
+        //             Pt(2) > update_lowbd_(2) && Pt(2) < update_upbd_(2)){
         //         neighbours.clear();
         //         pair<uint32_t, uint16_t> ptx;
         //         ptx.first = i;
@@ -1052,58 +1210,7 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
         //             StopageDebug("invalid frontier");
         //         }
         //     }
-        }
-
-        if(mka.markers.back().points.size() == 0){
-            mka.markers.back().action = visualization_msgs::Marker::DELETE;
-        }
-        i++;
-
-    }
-    if(mka.markers.size() > 0) vox_pub_.publish(mka);
-}
-
-void BlockPointMap::DebugShow(){
-    int i = 0;
-    Eigen::Vector3f Pt;
-    for(auto &b : PVBs_){
-        vector<pair<uint32_t, uint16_t>> neighbours;
-        for(auto &p : b->fron_idx_){
-            Pt = Id2LocalPos(b->origin_, p);
-            if(Pt(0) > update_lowbd_(0) && Pt(0) < update_upbd_(0) && Pt(1) > update_lowbd_(1) && Pt(1) < update_upbd_(1) &&
-                    Pt(2) > update_lowbd_(2) && Pt(2) < update_upbd_(2)){
-                neighbours.clear();
-                pair<uint32_t, uint16_t> ptx;
-                ptx.first = i;
-                ptx.second = p;
-                BfsNeighbours(neighbours, ptx);
-                bool find_u = false;
-                for(auto n : neighbours){
-                    if(n.first >= PVBs_.size() || n.second >= PVBs_[n.first]->vox_.size()){
-                        cout<<"n:"<<n.first<<" "<<n.second<<endl;
-                        cout<<"ptx:"<<ptx.first<<" "<<ptx.second<<endl;
-                        cout<<"Pt:"<<Pt.transpose()<<endl;
-                        cout<<"update_upbd_:"<<update_upbd_.transpose()<<endl;
-                        cout<<"update_lowbd_:"<<update_lowbd_.transpose()<<endl;
-                        StopageDebug("out frontier");
-                    }
-                    if(PVBs_[n.first]->vox_[n.second].log_odds_ < free_thr_){
-                        find_u = true;
-                        break;
-                    }
-                }
-                if(!find_u){
-                    cout<<"update_upbd_:"<<update_upbd_.transpose()<<endl;
-                    cout<<"update_lowbd_:"<<update_lowbd_.transpose()<<endl;
-                    cout<<"Pt:"<<Pt.transpose()<<endl;
-                    for(auto n : neighbours){
-                        cout<<"nei:"<<Id2LocalPos(PVBs_[n.first]->origin_, n.second).transpose()<<endl;
-                        cout<<"logodds:"<<PVBs_[n.first]->vox_[n.second].log_odds_<<endl;
-                    }
-                    StopageDebug("invalid frontier");
-                }
-            }
-        }
+        // }
     }
 }
 

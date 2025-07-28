@@ -2,20 +2,21 @@
 PointBlock/show_freq: 3
 PointBlock/show_voxel: true
 PointBlock/show_pts: false
+PointBlock/show_frontier: false
 
 ### mapping data
-PointBlock/minX: -3000.0
-PointBlock/minY: -2000.0
-PointBlock/minZ: -100.5
-PointBlock/maxX: 3000.0
-PointBlock/maxY: 2000.0
-PointBlock/maxZ: 100.5
+PointBlock/minX: -1200.0
+PointBlock/minY: -650.0
+PointBlock/minZ: -135.0
+PointBlock/maxX: 240.0
+PointBlock/maxY: 1200.0
+PointBlock/maxZ: 75.0
 PointBlock/blockX: 20
 PointBlock/blockY: 20
 PointBlock/blockZ: 20
-PointBlock/LocalBlockNumX: 10 
-PointBlock/LocalBlockNumY: 10
-PointBlock/LocalBlockNumZ: 10
+PointBlock/LocalBlockNumX: 9 
+PointBlock/LocalBlockNumY: 9
+PointBlock/LocalBlockNumZ: 9
 PointBlock/resolution: 0.25
 PointBlock/sensor_max_range: 20.0
 PointBlock/world_frame_pts: true
@@ -43,7 +44,7 @@ Exp/minZ: 0.0
 Computation/dir: /home/charliedog/data/Mapping/MyLife
 Computation/data_num: 0
 
-Computation/vdata_num: 8
+Computation/vdata_num: 9
 Computation/vdata_name0: update
 Computation/vdata_name1: reset_img
 Computation/vdata_name2: iter_pts
@@ -52,3 +53,4 @@ Computation/vdata_name4: bfs
 Computation/vdata_name5: frontier_detect
 Computation/vdata_name6: other
 Computation/vdata_name7: read_write
+Computation/vdata_name8: memory

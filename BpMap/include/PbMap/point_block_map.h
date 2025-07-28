@@ -33,6 +33,7 @@
 
 #include <PbMap/point_block_struct.h>
 #include <data_statistics/computation_statistician.h>
+#include <sys/resource.h>
 
 using namespace std;
 using namespace PointBlockStruct;
@@ -54,6 +55,7 @@ public:
     bool InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl);
 
     void SetPose(const geometry_msgs::Pose &pose);
+    void SetMsgTime(const double &t){t_msg_ = t;};
 
     /**
      * @brief reset the block ptr, save blocks outside local area, read or init new blocks 
@@ -114,7 +116,7 @@ public:
     void Inflate();
     inline int PostoId(const Eigen::Vector3f &pos);//dont check in side map, carefully use
 
-    vector<pair<uint32_t, uint16_t>> new_occ_, delete_occ_, new_free_, new_frontier_, delete_frontier_;
+    // vector<pair<uint32_t, uint16_t>> new_occ_, delete_occ_, new_free_, new_frontier_, delete_frontier_;
     float sensor_range_, sensor_range_2_;
     Eigen::Vector3f local_origin_, local_upbd_, local_lowbd_, local_scale_;
     Eigen::Vector3i local_block_num_, lbn_x_, local_origin_idx_, local_up_idx_; // block idx
@@ -179,6 +181,7 @@ private:
 
     inline std_msgs::ColorRGBA Getcolor(const float &z);
 
+    double GetMemory();
     /* debug */
     void DebugShow();
     void DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector3f> &delete_occ, vector<Eigen::Vector3f> &cam_occ);
@@ -234,8 +237,8 @@ private:
 
     /* map data & io*/
     vector<shared_ptr<PV_Block>> PVBs_;
-    thread pts_io_thread_;
-    tr1::unordered_map<uint32_t, shared_ptr<PV_Block>> pts_save_dict_; // for read write points
+    // thread pts_io_thread_;
+    // tr1::unordered_map<uint32_t, shared_ptr<PV_Block>> pts_save_dict_; // for read write points
     mutex pts_io_mutex_, vox_io_mutex_;
     uint8_t thread_num_;
 
@@ -243,8 +246,8 @@ private:
     vector<std_msgs::ColorRGBA> color_list_;
     float colorhsize_;
     float show_freq_;
-    bool show_vox_, show_pts_;
-    vector<uint32_t> show_blocks_;
+    bool show_vox_, show_pts_, show_fontier_;
+    // vector<uint32_t> show_blocks_;
 
 
     /* statistic */
@@ -252,7 +255,10 @@ private:
     uint64_t stat_n_;
     Eigen::Vector3f stat_upbd_, stat_lowbd_;
     ComputationStatistician CS_;
-
+    struct rusage usage_;
+    double t_msg_;
+    int t_num_ = 0;
+    double t_mean_ = 0.0;
 };
 
 // inline VoxelState BlockPointMap::GetVoxState(const int &id){

@@ -1,0 +1,15 @@
+<launch>
+    <node name="skateboarding" pkg="Test" type="skateboarding" output="screen">
+        <!-- <remap from="/pcl" to="/current_scan"/> -->
+        <remap from="/pcl1" to="/velodyne_points"/>
+        <remap from="/pcl2" to="/velodyne_points"/>
+
+        <remap from="/pose" to="/gt_pose"/>
+        <remap from="/odom" to="/ooooo"/>
+        
+        <!-- /lio_odom -->
+        <param name="world_pt" type="bool" value="false"/>    
+    </node>
+
+    <node name="rvizvisualisation" pkg="rviz" type="rviz" output="screen" args="-d $(find Test)/rviz/pbmap.rviz" />
+</launch>

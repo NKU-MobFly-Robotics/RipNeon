@@ -63,20 +63,22 @@ enum VoxelState{
 
 struct PointVox{
     PointVox():
-    inf_num_(0),
+    // inf_num_(0),
     log_odds_(0),
-    PvFlags_(0),
-    pts_{}{
+    PvFlags_(0)//,
+    // pts_{}
+    {
     }
     PointVox(float &d):
-    inf_num_(0),
+    // inf_num_(0),
     log_odds_(d),
-    PvFlags_(0),
-    pts_{}{
+    PvFlags_(0)//,
+    // pts_{}
+    {
     }
-    ~PointVox(){}
-    list<Eigen::Vector3f> pts_;
-    uint8_t inf_num_;
+    // ~PointVox(){}
+    // list<Eigen::Vector3f> pts_;
+    // uint8_t inf_num_;
     uint8_t PvFlags_; // 0000 (lidar occ pt)(BFS)(full pts)(frontier)
     float log_odds_;
 };

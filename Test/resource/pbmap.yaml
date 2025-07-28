@@ -42,7 +42,7 @@ Exp/minZ: 0.0
 Computation/dir: /home/charliedog/data/Mapping/MyLife
 Computation/data_num: 0
 
-Computation/vdata_num: 8
+Computation/vdata_num: 9
 Computation/vdata_name0: update
 Computation/vdata_name1: reset_img
 Computation/vdata_name2: iter_pts
@@ -51,3 +51,4 @@ Computation/vdata_name4: bfs
 Computation/vdata_name5: frontier_detect
 Computation/vdata_name6: other
 Computation/vdata_name7: read_write
+Computation/vdata_name8: memory

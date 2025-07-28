@@ -9,45 +9,157 @@
 #include <glog/logging.h>
 #include <sensor_msgs/PointCloud2.h>
 #include <nav_msgs/Odometry.h>
+#include <geometry_msgs/PoseStamped.h>
+#include <sensor_msgs/Image.h>
+#include <sensor_msgs/PointCloud2.h>
+#include <sensor_msgs/CameraInfo.h>
+#include <sensor_msgs/image_encodings.h>
+#include <nav_msgs/Odometry.h>
+#include <pcl/point_cloud.h>
+#include <pcl/point_types.h>
+#include <pcl/io/pcd_io.h>
+#include <pcl/filters/filter.h>
+#include <cv_bridge/cv_bridge.h>
+#include <pcl_conversions/pcl_conversions.h>
 
 #include <eigen3/Eigen/Core>
 #include <eigen3/Eigen/Dense>
+using namespace std;
+ros::Subscriber pcl_sub;
+bool first_pt = true;
+bool world_pt;
+Eigen::Vector3d upbd, lowbd;
 
-ros::Subscriber odom_sub, pcl_sub;
-double t1, t2, ts;
-Eigen::Vector3d vel1, vel2;
-std::vector<Eigen::Vector3d> pts;
-Eigen::Matrix3d R;
-Eigen::Quaterniond rq;
+typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::PointCloud2, geometry_msgs::PoseStamped> SyncPolicyCloudPose;
+typedef shared_ptr<message_filters::Synchronizer<SyncPolicyCloudPose>> SynchronizerCloudPose;
+typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::PointCloud2, nav_msgs::Odometry> SyncPolicyCloudOdom;
+typedef shared_ptr<message_filters::Synchronizer<SyncPolicyCloudOdom>> SynchronizerCloudOdom;
 
-bool havev1 = false, havev2 = false;
+shared_ptr<message_filters::Subscriber<sensor_msgs::PointCloud2>> cloud1_sub_;
+shared_ptr<message_filters::Subscriber<sensor_msgs::PointCloud2>> cloud2_sub_;
+shared_ptr<message_filters::Subscriber<geometry_msgs::PoseStamped>> pose_sub_;
+shared_ptr<message_filters::Subscriber<nav_msgs::Odometry>> odom_sub_;
+SynchronizerCloudPose sync_cloud_pose_;
+SynchronizerCloudOdom sync_cloud_odom_;
 
-void SetOdom(const nav_msgs::Odometry &msg){
-    double t = ros::WallTime::now().toSec() - ts;
+
+// void PclCallback(const sensor_msgs::PointCloud2ConstPtr& pcl){
+//     std::vector<int> indices;
+//     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
+//     pcl::fromROSMsg(*pcl, *points);
+//     pcl::removeNaNFromPointCloud(*points, *points, indices);
+//     for(auto &p : points->points){
+//         if(first_pt){
+//             first_pt = false;
+//             upbd(0) = p.x;
+//             upbd(1) = p.y;
+//             upbd(2) = p.z;
+//             lowbd = upbd;
+//         }
+//         else{
+//             upbd(0) = max(upbd(0), double(p.x));
+//             upbd(1) = max(upbd(1), double(p.y));
+//             upbd(2) = max(upbd(2), double(p.z));
+//             lowbd(0) = min(lowbd(0), double(p.x));
+//             lowbd(1) = min(lowbd(1), double(p.y));
+//             lowbd(2) = min(lowbd(2), double(p.z));
+//         }
+//     }
+//     cout<<"-------------------------------"<<endl;
+//     cout<<"up:"<<upbd.transpose()<<endl;
+//     cout<<"low:"<<lowbd.transpose()<<endl;
+
+// }
+
+void CloudOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const nav_msgs::OdometryConstPtr &odom){
+    std::vector<int> indices;
+    pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromROSMsg(*pcl, *points);
+    pcl::removeNaNFromPointCloud(*points, *points, indices);
+    Eigen::Vector3d pt, trans;
     Eigen::Quaterniond q;
-    q.x() = msg.pose.pose.orientation.x;
-    q.y() = msg.pose.pose.orientation.y;
-    q.z() = msg.pose.pose.orientation.z;
-    q.w() = msg.pose.pose.orientation.w;
-    Eigen::Vector3d vel;
-    vel(0) = msg.twist.twist.linear.x;
-    vel(1) = msg.twist.twist.linear.y;
-    vel(2) = msg.twist.twist.linear.z;
-    vel = q.toRotationMatrix() * vel;
-    if(t > t1 && !havev1){
-        vel1 = vel;
-        havev1 = true;
+    q.x() = odom->pose.pose.orientation.x;
+    q.y() = odom->pose.pose.orientation.y;
+    q.z() = odom->pose.pose.orientation.z;
+    q.w() = odom->pose.pose.orientation.w;
+    trans.x() = odom->pose.pose.position.x;
+    trans.y() = odom->pose.pose.position.y;
+    trans.z() = odom->pose.pose.position.z;
+    for(auto &p : points->points){
+        if(world_pt){
+            pt(0) = p.x;
+            pt(1) = p.y;
+            pt(2) = p.z;
+        }
+        else{
+            pt(0) = p.x;
+            pt(1) = p.y;
+            pt(2) = p.z;
+            pt = q.toRotationMatrix() * pt + trans;
+        }
+
+        if(first_pt){
+            first_pt = false;
+            upbd = pt;
+        }
+        else{
+            upbd(0) = max(upbd(0), double(pt.x()));
+            upbd(1) = max(upbd(1), double(pt.y()));
+            upbd(2) = max(upbd(2), double(pt.z()));
+            lowbd(0) = min(lowbd(0), double(pt.x()));
+            lowbd(1) = min(lowbd(1), double(pt.y()));
+            lowbd(2) = min(lowbd(2), double(pt.z()));
+        }
     }
-    if(t > t1 && !havev2){
-        havev2 = true;
-        ROS_WARN("havev2");
-        vel2 = vel;
-        odom_sub.shutdown();
-    }
+    cout<<"-------------------------------"<<endl;
+    cout<<"up:"<<upbd.transpose()<<endl;
+    cout<<"low:"<<lowbd.transpose()<<endl;
+
 }
 
-void SetPcl(const nav_msgs::Odometry &msg){
-    pcl_sub.shutdown();
+void CloudPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const geometry_msgs::PoseStampedConstPtr &pose){
+    std::vector<int> indices;
+    pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
+    pcl::fromROSMsg(*pcl, *points);
+    pcl::removeNaNFromPointCloud(*points, *points, indices);
+    Eigen::Vector3d pt, trans;
+    Eigen::Quaterniond q;
+    q.x() = pose->pose.orientation.x;
+    q.y() = pose->pose.orientation.y;
+    q.z() = pose->pose.orientation.z;
+    q.w() = pose->pose.orientation.w;
+    trans.x() = pose->pose.position.x;
+    trans.y() = pose->pose.position.y;
+    trans.z() = pose->pose.position.z;
+    for(auto &p : points->points){
+        if(world_pt){
+            pt(0) = p.x;
+            pt(1) = p.y;
+            pt(2) = p.z;
+        }
+        else{
+            pt(0) = p.x;
+            pt(1) = p.y;
+            pt(2) = p.z;
+            pt = q.toRotationMatrix() * pt + trans;
+        }
+
+        if(first_pt){
+            first_pt = false;
+            upbd = pt;
+        }
+        else{
+            upbd(0) = max(upbd(0), double(pt.x()));
+            upbd(1) = max(upbd(1), double(pt.y()));
+            upbd(2) = max(upbd(2), double(pt.z()));
+            lowbd(0) = min(lowbd(0), double(pt.x()));
+            lowbd(1) = min(lowbd(1), double(pt.y()));
+            lowbd(2) = min(lowbd(2), double(pt.z()));
+        }
+    }
+    cout<<"-------------------------------"<<endl;
+    cout<<"up:"<<upbd.transpose()<<endl;
+    cout<<"low:"<<lowbd.transpose()<<endl;
 }
 
 
@@ -61,8 +173,19 @@ int main(int argc, char** argv){
     google::ParseCommandLineFlags(&argc, &argv, true);
     google::InstallFailureSignalHandler();
 
-    ts = ros::WallTime::now().toSec();
+    // pcl_sub = nh.subscribe("/pcl", 1000, &PclCallback);
 
+    cloud1_sub_.reset(new message_filters::Subscriber<sensor_msgs::PointCloud2>(nh, "/pcl1", 1000));
+    odom_sub_.reset(new message_filters::Subscriber<nav_msgs::Odometry>(nh, "/odom", 1000));
+    sync_cloud_odom_.reset(new message_filters::Synchronizer<SyncPolicyCloudOdom>(SyncPolicyCloudOdom(1000), *cloud1_sub_, *odom_sub_));
+    sync_cloud_odom_->registerCallback(boost::bind(&CloudOdomCallback, _1, _2));
+
+    cloud2_sub_.reset(new message_filters::Subscriber<sensor_msgs::PointCloud2>(nh, "/pcl2", 1000));
+    pose_sub_.reset(new message_filters::Subscriber<geometry_msgs::PoseStamped>(nh, "/pose", 1000));
+    sync_cloud_pose_.reset(new message_filters::Synchronizer<SyncPolicyCloudPose>(SyncPolicyCloudPose(1000), *cloud2_sub_, *pose_sub_));
+    sync_cloud_pose_->registerCallback(boost::bind(&CloudPoseCallback, _1, _2));
+
+    nh_private.param("world_pt", world_pt, false);
     ros::spin();
     return 0;
 

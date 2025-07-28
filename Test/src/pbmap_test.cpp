@@ -18,6 +18,8 @@ struct rusage usage;
 double t_mean = 0, t_max = 0;
 double t_reload_calculate = 0;
 int t_num = 0, t_r_num = 0;
+bool first_msg = true;
+double ts_;
 void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
                             const nav_msgs::OdometryConstPtr& odom){
     Eigen::Vector3f p(odom->pose.pose.position.x, odom->pose.pose.position.y, odom->pose.pose.position.z);
@@ -26,7 +28,13 @@ void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
 
+    if(first_msg){
+        first_msg = false;
+        ts_ = odom->header.stamp.toSec();
+    }
+
     double trcost = ros::WallTime::now().toSec();
+    BPM_->SetMsgTime(odom->header.stamp.toSec() - ts_);
     if(BPM_->ResetLocalMap(p)){
         trcost = ros::WallTime::now().toSec() - trcost;
         t_reload_calculate = t_reload_calculate * t_r_num + trcost;
@@ -53,8 +61,8 @@ void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
 
     odom_pub_.publish(odom_m);
     pcl_pub_.publish(pcl_m);
-    getrusage(RUSAGE_SELF, &usage);
-    cout<<"memory:"<<usage.ru_maxrss / 1024.0<<endl;
+    // getrusage(RUSAGE_SELF, &usage);
+    // cout<<"memory:"<<usage.ru_maxrss / 1024.0<<endl;
     cout<<"pt num:"<<pcl_m.data.size()<<endl;
 }
 
@@ -65,8 +73,13 @@ void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
+    if(first_msg){
+        first_msg = false;
+        ts_ = pose->header.stamp.toSec();
+    }
 
     double trcost = ros::WallTime::now().toSec();
+    BPM_->SetMsgTime(pose->header.stamp.toSec() - ts_);
     if(BPM_->ResetLocalMap(p)){
         trcost = ros::WallTime::now().toSec() - trcost;
         t_reload_calculate = t_reload_calculate * t_r_num + trcost;
@@ -82,7 +95,7 @@ void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     t_num++;
     t_mean = t_mean / t_num;
     t_max = max(t_max, tcost);
-    cout<<"t mean:"<<t_mean<<endl;
+    // cout<<"t mean:"<<t_mean<<endl;
     nav_msgs::Odometry odom_m;
     odom_m.pose.pose = pose->pose;
     odom_m.header.frame_id = "world";
@@ -93,8 +106,8 @@ void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
 
     odom_pub_.publish(odom_m);
     pcl_pub_.publish(pcl_m);
-    getrusage(RUSAGE_SELF, &usage);
-    cout<<usage.ru_maxrss / 1024.0<<endl;
+    // getrusage(RUSAGE_SELF, &usage);
+    // cout<<usage.ru_maxrss / 1024.0<<endl;
     cout<<"pt num:"<<pcl_m.data.size()<<endl;
 }
 
