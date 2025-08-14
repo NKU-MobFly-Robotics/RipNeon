@@ -14,11 +14,19 @@ PointBlock/maxZ: 75.0
 PointBlock/blockX: 20
 PointBlock/blockY: 20
 PointBlock/blockZ: 20
-PointBlock/LocalBlockNumX: 9 
-PointBlock/LocalBlockNumY: 9
-PointBlock/LocalBlockNumZ: 9
+# PointBlock/LocalBlockNumX: 9 
+# PointBlock/LocalBlockNumY: 9
+# PointBlock/LocalBlockNumZ: 9
+# PointBlock/resolution: 0.25
+PointBlock/LocalBlockNumX: 13 
+PointBlock/LocalBlockNumY: 13
+PointBlock/LocalBlockNumZ: 13
 PointBlock/resolution: 0.25
-PointBlock/sensor_max_range: 20.0
+# PointBlock/LocalBlockNumX: 17 
+# PointBlock/LocalBlockNumY: 17
+# PointBlock/LocalBlockNumZ: 17
+# PointBlock/resolution: 0.25
+PointBlock/sensor_max_range: 30.0
 PointBlock/world_frame_pts: true
 PointBlock/occ_max: 0.95
 PointBlock/occ_min: 0.45

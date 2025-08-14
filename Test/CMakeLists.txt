@@ -17,9 +17,20 @@ cs_add_executable(pbmap_test src/pbmap_test.cpp)
 target_link_libraries(pbmap_test
     ${catkin_LIBRARIES})
 
+cs_add_executable(pbmap_test_cast src/pbmap_test_cast.cpp)
+
+target_link_libraries(pbmap_test_cast
+    ${catkin_LIBRARIES})
+
+
 cs_add_executable(skateboarding src/skateboarding.cpp)
 
 target_link_libraries(skateboarding
+    ${catkin_LIBRARIES})
+
+cs_add_executable(accuracy_check src/accuracy_check.cpp)
+
+target_link_libraries(accuracy_check
     ${catkin_LIBRARIES})
 ##########
 # EXPORT #

@@ -1,0 +1,70 @@
+### visualization
+PointBlock/show_freq: 3
+PointBlock/show_voxel: true
+PointBlock/show_pts: false
+PointBlock/show_frontier: true
+
+### mapping data
+PointBlock/minX: -170.0
+PointBlock/minY: -85.0
+PointBlock/minZ: -100.0
+PointBlock/maxX: 200.0
+PointBlock/maxY: 270.0
+PointBlock/maxZ: 10.0
+
+PointBlock/blockX: 20
+PointBlock/blockY: 20
+PointBlock/blockZ: 20
+PointBlock/LocalBlockNumX: 33 
+PointBlock/LocalBlockNumY: 33
+PointBlock/LocalBlockNumZ: 5
+PointBlock/sensor_max_range: 80.0
+
+PointBlock/resolution: 0.25
+PointBlock/world_frame_pts: false
+PointBlock/occ_max: 0.95
+PointBlock/occ_min: 0.45
+PointBlock/pro_miss_free: 0.65
+PointBlock/inflate_scale: 0.5
+
+PointBlock/rot_x: 0.0
+PointBlock/rot_y: 0.0
+PointBlock/rot_z: 0.0
+PointBlock/rot_w: 1.0
+PointBlock/Path: /home/charliedog/rosprojects/MyLife/map
+# PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/cast4
+# PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/accuracy/cast_04_05
+PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/accuracy/cast_07_05
+# PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/key3
+# PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/accuracy/key_04_05
+PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/accuracy/key07_05
+# PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/key2
+
+PointBlock/thread_num: 8
+
+### points lidar image
+PointBlock/Dtheta: 0.005
+PointBlock/Dpsi: 0.005
+
+### statistic
+PointBlock/statistic_v: true
+Exp/maxX: 0.0
+Exp/maxY: 0.0
+Exp/maxZ: 0.0
+Exp/minX: 0.0
+Exp/minY: 0.0
+Exp/minZ: 0.0
+
+Computation/dir: /home/charliedog/data/Mapping/MyLife
+Computation/data_num: 0
+
+Computation/vdata_num: 9
+Computation/vdata_name0: update
+Computation/vdata_name1: reset_img
+Computation/vdata_name2: iter_pts
+Computation/vdata_name3: occ_frontier
+Computation/vdata_name4: bfs
+Computation/vdata_name5: frontier_detect
+Computation/vdata_name6: other
+Computation/vdata_name7: read_write
+Computation/vdata_name8: memory

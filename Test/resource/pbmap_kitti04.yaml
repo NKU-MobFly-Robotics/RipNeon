@@ -16,9 +16,19 @@ PointBlock/blockX: 20
 PointBlock/blockY: 20
 PointBlock/blockZ: 20
 
-PointBlock/LocalBlockNumX: 33 
-PointBlock/LocalBlockNumY: 33
-PointBlock/LocalBlockNumZ: 5
+# PointBlock/LocalBlockNumX: 17 
+# PointBlock/LocalBlockNumY: 17
+# PointBlock/LocalBlockNumZ: 3
+# PointBlock/sensor_max_range: 80.0
+
+# PointBlock/LocalBlockNumX: 33 
+# PointBlock/LocalBlockNumY: 33
+# PointBlock/LocalBlockNumZ: 5
+# PointBlock/sensor_max_range: 80.0
+
+PointBlock/LocalBlockNumX: 65 
+PointBlock/LocalBlockNumY: 65
+PointBlock/LocalBlockNumZ: 9
 PointBlock/sensor_max_range: 80.0
 
 # PointBlock/LocalBlockNumX: 17 
@@ -26,13 +36,15 @@ PointBlock/sensor_max_range: 80.0
 # PointBlock/LocalBlockNumZ: 5
 # PointBlock/sensor_max_range: 40.0
 
+
 # PointBlock/LocalBlockNumX: 9 
 # PointBlock/LocalBlockNumY: 9
 # PointBlock/LocalBlockNumZ: 5
 # PointBlock/sensor_max_range: 20.0
 
-
-PointBlock/resolution: 0.25
+# PointBlock/resolution: 0.5
+# PointBlock/resolution: 0.25
+PointBlock/resolution: 0.125
 PointBlock/world_frame_pts: false
 PointBlock/occ_max: 0.95
 PointBlock/occ_min: 0.45
@@ -53,10 +65,12 @@ PointBlock/Path: /home/charliedog/rosprojects/MyLife/map
 PointBlock/thread_num: 8
 
 ### points lidar image
-# PointBlock/Dtheta: 0.005
-# PointBlock/Dpsi: 0.005
-PointBlock/Dtheta: 0.005
-PointBlock/Dpsi: 0.005
+# PointBlock/Dtheta: 0.04
+# PointBlock/Dpsi: 0.04
+# PointBlock/Dtheta: 0.02
+# PointBlock/Dpsi: 0.02
+PointBlock/Dtheta: 0.01
+PointBlock/Dpsi: 0.01
 
 ### statistic
 PointBlock/statistic_v: true

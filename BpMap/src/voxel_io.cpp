@@ -135,8 +135,18 @@ void BlockPointMap::SaveDataThread(){
         }
         lid = GetLocalBlockId(out_idxs_.back());
         id = GetBlockId(out_idxs_.back());
+        if(id == -1){
+            cout<<"out_idxs_.back():"<<out_idxs_.back().transpose()<<endl;
+            cout<<"lid:"<<lid<<endl;
+            cout<<"block_num_:"<<block_num_.transpose()<<endl;
+            cout<<"local_block_num_:"<<local_block_num_.transpose()<<endl;
+            cout<<"local_origin_idx_:"<<local_origin_idx_.transpose()<<endl;
+            StopageDebug("save id == -1");
+        }
+
         out_idxs_.pop_back();
         if(id < -1) continue;
+
         vox_io_mutex_.unlock();
         GB = PVBs_[lid];
         p = map_path_ + "/" + to_string(id);
@@ -222,6 +232,7 @@ void BlockPointMap::ReadDataThread(){
         bid3(1) = ((bid - bid3(0))/bn(0)) % bn(1);
         bid3(2) = ((bid - bid3(0)) - bid3(1)*bn(0))/bnx1;
         GB->origin_ = bid3.cwiseProduct(bs);
+        // cout<<"or init:"<<GB->origin_.transpose()<<endl;
 
         GB->Reset(voxel_num, loggodds_init);
         GB->id_ = bid;

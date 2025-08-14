@@ -1,0 +1,8 @@
+<launch>
+    <node name="pbmap_test" pkg="Test" type="accuracy_check" output="screen">
+        <rosparam command="load" file="$(find PbMap)/color/Paranoid.yaml" />
+        <rosparam command="load" file="$(find Test)/resource/accuracy_test.yaml" />
+    </node>
+
+    <!-- <node name="rvizvisualisation" pkg="rviz" type="rviz" output="screen" args="-d $(find Test)/rviz/pbmap.rviz" /> -->
+</launch>

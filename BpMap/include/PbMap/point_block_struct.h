@@ -84,7 +84,7 @@ struct PointVox{
 };
 
 struct RdImg{
-    vector<vector<float>> depth_;
+    vector<vector<pair<float, float>>> depth_; // min, max
     vector<pair<uint16_t, uint16_t>> points_idx_; // for quick refresh
     // vector<vector<pair<float, float>>> forntier_cheese_;
     // vector<vector<bool>> frontier_;
@@ -93,12 +93,14 @@ struct RdImg{
 #define PVB_SHOW 1
 #define PVB_EMPTY 2
 #define PVB_OCC 4 // not occupied block, but lidar point casted in the block
+#define PVB_UP 8 
 
 #define PVB_EMPTY_OCC 6 
 
 #define PVB_RESET_SHOW 254
 #define PVB_RESET_EMPTY 253
 #define PVB_RESET_OCC 251
+#define PVB_RESET_UP 247
 
 
 struct PV_Block{
@@ -112,7 +114,7 @@ struct PV_Block{
     vector<PointVox> vox_;
     vector<uint16_t> occ_idx_;
     vector<uint16_t> fron_idx_;
-    uint8_t PvbFlags_; // 0000 0(occ casted)(empty block)(in show list)
+    uint8_t PvbFlags_; // 0000 (in update)(occ casted)(empty block)(in show list)
     Eigen::Vector3i origin_;
     uint32_t id_;
 };

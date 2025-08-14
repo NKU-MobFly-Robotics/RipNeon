@@ -29,6 +29,9 @@ ros::Subscriber pcl_sub;
 bool first_pt = true;
 bool world_pt;
 Eigen::Vector3d upbd, lowbd;
+vector<pair<double, uint64_t>> rn;
+Eigen::Vector3d sen_p;
+double length = 0;
 
 typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::PointCloud2, geometry_msgs::PoseStamped> SyncPolicyCloudPose;
 typedef shared_ptr<message_filters::Synchronizer<SyncPolicyCloudPose>> SynchronizerCloudPose;
@@ -76,7 +79,7 @@ void CloudOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const nav_ms
     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
-    Eigen::Vector3d pt, trans;
+    Eigen::Vector3d pt, trans, pc;
     Eigen::Quaterniond q;
     q.x() = odom->pose.pose.orientation.x;
     q.y() = odom->pose.pose.orientation.y;
@@ -85,16 +88,20 @@ void CloudOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const nav_ms
     trans.x() = odom->pose.pose.position.x;
     trans.y() = odom->pose.pose.position.y;
     trans.z() = odom->pose.pose.position.z;
+    double dist = 0;
     for(auto &p : points->points){
         if(world_pt){
             pt(0) = p.x;
             pt(1) = p.y;
             pt(2) = p.z;
+            pc = q.toRotationMatrix().transpose() * (pt - trans);
+            dist += pc.norm() / double(points->points.size());
         }
         else{
             pt(0) = p.x;
             pt(1) = p.y;
             pt(2) = p.z;
+            dist += pt.norm() / double(points->points.size());
             pt = q.toRotationMatrix() * pt + trans;
         }
 
@@ -103,6 +110,8 @@ void CloudOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const nav_ms
             upbd = pt;
         }
         else{
+            length += (trans - sen_p).norm();
+            sen_p = trans;
             upbd(0) = max(upbd(0), double(pt.x()));
             upbd(1) = max(upbd(1), double(pt.y()));
             upbd(2) = max(upbd(2), double(pt.z()));
@@ -110,10 +119,14 @@ void CloudOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const nav_ms
             lowbd(1) = min(lowbd(1), double(pt.y()));
             lowbd(2) = min(lowbd(2), double(pt.z()));
         }
+
     }
+    rn.push_back({dist, points->points.size()});
     cout<<"-------------------------------"<<endl;
     cout<<"up:"<<upbd.transpose()<<endl;
     cout<<"low:"<<lowbd.transpose()<<endl;
+    cout<<"dist:"<<dist<<endl;
+    cout<<"num:"<<points->points.size()<<endl;
 
 }
 
@@ -122,7 +135,7 @@ void CloudPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const geomet
     pcl::PointCloud<pcl::PointXYZ>::Ptr points(new pcl::PointCloud<pcl::PointXYZ>);
     pcl::fromROSMsg(*pcl, *points);
     pcl::removeNaNFromPointCloud(*points, *points, indices);
-    Eigen::Vector3d pt, trans;
+    Eigen::Vector3d pt, trans, pc;
     Eigen::Quaterniond q;
     q.x() = pose->pose.orientation.x;
     q.y() = pose->pose.orientation.y;
@@ -131,17 +144,25 @@ void CloudPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const geomet
     trans.x() = pose->pose.position.x;
     trans.y() = pose->pose.position.y;
     trans.z() = pose->pose.position.z;
+    double dist = 0;
+    double d0 = 0;
     for(auto &p : points->points){
         if(world_pt){
             pt(0) = p.x;
             pt(1) = p.y;
             pt(2) = p.z;
+            pc = q.toRotationMatrix().transpose() * (pt - trans);
+            dist += pc.norm() / double(points->points.size());
         }
         else{
             pt(0) = p.x;
             pt(1) = p.y;
             pt(2) = p.z;
+            d0 += pt.norm();
+            dist += pt.norm() / double(points->points.size());
+
             pt = q.toRotationMatrix() * pt + trans;
+            
         }
 
         if(first_pt){
@@ -149,6 +170,8 @@ void CloudPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const geomet
             upbd = pt;
         }
         else{
+            length += (trans - sen_p).norm();
+            sen_p = trans;
             upbd(0) = max(upbd(0), double(pt.x()));
             upbd(1) = max(upbd(1), double(pt.y()));
             upbd(2) = max(upbd(2), double(pt.z()));
@@ -157,9 +180,14 @@ void CloudPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl, const geomet
             lowbd(2) = min(lowbd(2), double(pt.z()));
         }
     }
+    sen_p = trans;
+    rn.push_back({dist, points->points.size()});
     cout<<"-------------------------------"<<endl;
     cout<<"up:"<<upbd.transpose()<<endl;
     cout<<"low:"<<lowbd.transpose()<<endl;
+    cout<<"dist:"<<dist<<endl;
+    cout<<"d0:"<<d0<<endl;
+    cout<<"num:"<<points->points.size()<<endl;
 }
 
 
@@ -187,6 +215,21 @@ int main(int argc, char** argv){
 
     nh_private.param("world_pt", world_pt, false);
     ros::spin();
+    cout<<"up:"<<upbd.transpose()<<endl;
+    cout<<"low:"<<lowbd.transpose()<<endl;
+    double dist = 0;
+    uint64_t num = 0;
+    uint64_t num_avg = 0;
+    for(auto &n : rn){
+        num += n.second;
+        num_avg += n.second / rn.size();
+    }
+    for(auto &n : rn){
+        dist += n.first * n.second/ double(num);
+    }
+    cout<<"dist:"<<dist<<endl;
+    cout<<"length:"<<length<<endl;
+    cout<<"num avg:"<<double(num) / rn.size()<<endl;
     return 0;
 
 }
