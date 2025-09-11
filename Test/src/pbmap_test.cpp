@@ -9,11 +9,11 @@
 #include <geometry_msgs/TransformStamped.h>
 #include <tf2_ros/transform_broadcaster.h>
 #include <glog/logging.h>
-#include <PbMap/point_block_map.h>
+#include <RipNeon/ripneon_map.h>
 #include <unistd.h>
 #include <sys/resource.h>
 
-BlockPointMap *BPM_;
+Ripneon *BPM_;
 ros::Publisher odom_pub_, pcl_pub_;
 ros::Timer usage_timer_;
 struct rusage usage;
@@ -169,7 +169,7 @@ int main(int argc, char** argv){
 
     // usage_timer_ = nh.createTimer(ros::Duration(0.5), &DataStatistic);
 
-    BPM_ = new BlockPointMap;
+    BPM_ = new Ripneon;
     BPM_->Init(nh, nh_private);
     ros::spin();
     cout<<"t update max:"<<t_max<<endl;

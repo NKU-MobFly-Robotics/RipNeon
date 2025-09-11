@@ -33,18 +33,18 @@
 #include <visualization_msgs/Marker.h>
 #include <visualization_msgs/MarkerArray.h>
 
-#include <PbMap/point_block_struct.h>
-#include <PbMap/raycast.h>
+#include <RipNeon/ripneon_struct.h>
+#include <RipNeon/raycast.h>
 #include <data_statistics/computation_statistician.h>
 #include <sys/resource.h>
 
 using namespace std;
-using namespace PointBlockStruct;
+using namespace RipNeonStruct;
 
-class BlockPointMap{
+class Ripneon{
 public:
-    BlockPointMap() {};
-    ~BlockPointMap() {SaveAll();};
+    Ripneon() {};
+    ~Ripneon() {SaveAll();};
 
     void Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private);
 
@@ -311,7 +311,7 @@ private:
     double t_mean_ = 0.0;
 };
 
-// inline VoxelState BlockPointMap::GetVoxState(const int &id){
+// inline VoxelState Ripneon::GetVoxState(const int &id){
 //     Eigen::Vector3f pos = IdtoPos(id);
     
 //     int blockid = GetBlockId(pos);
@@ -326,12 +326,12 @@ private:
 //     } 
 // }
 
-// inline VoxelState BlockPointMap::GetVoxState(const Eigen::Vector3i &id){
+// inline VoxelState Ripneon::GetVoxState(const Eigen::Vector3i &id){
 //     int voxid = id(0) + id(1) * voxel_num_(0) + id(2) * voxel_num_(0) * voxel_num_(1);
 //     return GetVoxState(voxid);
 // }
 
-// inline VoxelState BlockPointMap::GetVoxState(const Eigen::Vector3f &pos){
+// inline VoxelState Ripneon::GetVoxState(const Eigen::Vector3f &pos){
 //     int blockid = GetBlockId(pos);
 //     if(blockid != -1){
 //         shared_ptr<Grid_Block> GB_ptr = GBS_[blockid];
@@ -357,7 +357,7 @@ private:
 //     }
 // }
 
-inline bool BlockPointMap::GetLocalVox(uint32_t &block_id, uint16_t &vox_id, const Eigen::Vector3f &pos)
+inline bool Ripneon::GetLocalVox(uint32_t &block_id, uint16_t &vox_id, const Eigen::Vector3f &pos)
 {
     if(InsideLocalMap(pos)){
         Eigen::Vector3i posid_l, bid_l, vid_l;
@@ -379,7 +379,7 @@ inline bool BlockPointMap::GetLocalVox(uint32_t &block_id, uint16_t &vox_id, con
     }
 }
 
-inline bool BlockPointMap::RdImgNotFree(const Eigen::Vector3f &p){
+inline bool Ripneon::RdImgNotFree(const Eigen::Vector3f &p){
     pair<uint16_t, uint16_t> idx;
     Eigen::Vector3f dp = sen_rot_inv_ * (p - sen_tra_);
     if(Pos2ImgIdx(idx, dp)){
@@ -395,7 +395,7 @@ inline bool BlockPointMap::RdImgNotFree(const Eigen::Vector3f &p){
     return true;
 }
 
-inline bool BlockPointMap::RdImgNotFree(const uint32_t &bid, const uint32_t &vid){
+inline bool Ripneon::RdImgNotFree(const uint32_t &bid, const uint32_t &vid){
     Eigen::Vector3i pi;
     pi(0) = vid % block_size_(0);
     pi(2) = vid / bs_x_(1);
@@ -422,7 +422,7 @@ inline bool BlockPointMap::RdImgNotFree(const uint32_t &bid, const uint32_t &vid
     return true;
 }
 
-inline bool BlockPointMap::RdImgFree(const uint32_t &bid, const uint32_t &vid){
+inline bool Ripneon::RdImgFree(const uint32_t &bid, const uint32_t &vid){
     Eigen::Vector3i pi;
     pi(0) = vid % block_size_(0);
     pi(2) = vid / bs_x_(1);
@@ -449,7 +449,7 @@ inline bool BlockPointMap::RdImgFree(const uint32_t &bid, const uint32_t &vid){
     return false;
 }
 
-inline bool BlockPointMap::RdImgFree(const Eigen::Vector3f &p){
+inline bool Ripneon::RdImgFree(const Eigen::Vector3f &p){
     pair<uint16_t, uint16_t> idx;
     Eigen::Vector3f dp = sen_rot_inv_ * (p - sen_tra_);
     if(Pos2ImgIdx(idx, dp)){
@@ -465,7 +465,7 @@ inline bool BlockPointMap::RdImgFree(const Eigen::Vector3f &p){
     return false;
 }
 
-inline bool BlockPointMap::RdImgFreeDebug(const Eigen::Vector3f &p){
+inline bool Ripneon::RdImgFreeDebug(const Eigen::Vector3f &p){
     pair<uint16_t, uint16_t> idx;
     Eigen::Vector3f dp = sen_rot_inv_ * (p - sen_tra_);
     if(Pos2ImgIdx(idx, dp)){
@@ -484,7 +484,7 @@ inline bool BlockPointMap::RdImgFreeDebug(const Eigen::Vector3f &p){
     return false;
 }
 
-inline uint8_t BlockPointMap::EncodeVoxel(const uint8_t *c){
+inline uint8_t Ripneon::EncodeVoxel(const uint8_t *c){
     uint8_t d = 0;
     for(int i = 0; i < 4; i++){
         d = d * 4 + c[i];
@@ -492,7 +492,7 @@ inline uint8_t BlockPointMap::EncodeVoxel(const uint8_t *c){
     return d;
 }
 
-inline void BlockPointMap::DecodeVoxel(const uint8_t &d, uint8_t *c){
+inline void Ripneon::DecodeVoxel(const uint8_t &d, uint8_t *c){
     uint8_t dd = d;
     for(int i = 0; i < 4; i++){
         c[3 - i] = dd % 4;
@@ -500,7 +500,7 @@ inline void BlockPointMap::DecodeVoxel(const uint8_t &d, uint8_t *c){
     }
 }
 
-inline uint64_t BlockPointMap::LocalId2GlobalId(const int &lid, const shared_ptr<PV_Block> &GB){
+inline uint64_t Ripneon::LocalId2GlobalId(const int &lid, const shared_ptr<PV_Block> &GB){
     uint64_t x = lid % block_size_(0);
     uint64_t y = ((lid - x)/block_size_(0)) % block_size_(1);
     uint64_t z = ((lid - x) - y*block_size_(0))/block_size_(1)/block_size_(0);
@@ -510,7 +510,7 @@ inline uint64_t BlockPointMap::LocalId2GlobalId(const int &lid, const shared_ptr
     return x + y * voxel_num_(0) + z * voxel_num_(0) * voxel_num_(1);
 }
 
-inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const int &id){
+inline Eigen::Vector3i Ripneon::Id2BlockIdx3(const int &id){
     Eigen::Vector3i p;
     p(0) = id % block_num_(0);
     p(1) = ((id - p(0))/block_num_(0)) % block_num_(1);
@@ -518,7 +518,7 @@ inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const int &id){
     return p;
 }
 
-inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const uint32_t &id){
+inline Eigen::Vector3i Ripneon::Id2BlockIdx3(const uint32_t &id){
     Eigen::Vector3i p;
     p(0) = id % block_num_(0);
     p(1) = ((id - p(0))/block_num_(0)) % block_num_(1);
@@ -526,12 +526,12 @@ inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const uint32_t &id){
     return p;
 }
 
-// inline bool BlockPointMap::GetVox(int &block_id, int &vox_id, const Eigen::Vector3i &pos){
+// inline bool Ripneon::GetVox(int &block_id, int &vox_id, const Eigen::Vector3i &pos){
 //     Eigen::Vector3f pos3d = pos.cast<double>() * resolution_;
 //     return GetVox(block_id, vox_id, pos3d);
 // }
 
-// inline bool BlockPointMap::GetVox(int &block_id, int &vox_id, const Eigen::Vector3f &pos){
+// inline bool Ripneon::GetVox(int &block_id, int &vox_id, const Eigen::Vector3f &pos){
 //     block_id = GetLocalBlockId(pos);
 //     if(block_id >= 0){
 //         // if(block_id>=PVBs_.size()){
@@ -557,7 +557,7 @@ inline Eigen::Vector3i BlockPointMap::Id2BlockIdx3(const uint32_t &id){
 
 // }
 
-inline bool BlockPointMap::CastPointInUpdate(pair<uint32_t, uint16_t> &idx, const Eigen::Vector3f &pos,
+inline bool Ripneon::CastPointInUpdate(pair<uint32_t, uint16_t> &idx, const Eigen::Vector3f &pos,
                                                 const Eigen::Vector3f &updiff, const Eigen::Vector3f &lowdiff){
     float amp_ = 1.0;
     bool iner_pt = true;
@@ -600,7 +600,7 @@ inline bool BlockPointMap::CastPointInUpdate(pair<uint32_t, uint16_t> &idx, cons
     return iner_pt;
 }
 
-inline int BlockPointMap::IsFrontier(const pair<uint32_t, uint16_t> idx) // 0: not in update range; 1: frontier, 2: not frontier
+inline int Ripneon::IsFrontier(const pair<uint32_t, uint16_t> idx) // 0: not in update range; 1: frontier, 2: not frontier
 {
     Eigen::Vector3f Pt = Id2LocalPos(PVBs_[idx.first]->origin_, idx.second);
     if(Pt(0) > update_upbd_(0) || Pt(0) < update_lowbd_(0) || Pt(1) > update_upbd_(1) || Pt(1) < update_lowbd_(1) 
@@ -638,7 +638,7 @@ inline int BlockPointMap::IsFrontier(const pair<uint32_t, uint16_t> idx) // 0: n
     return 1;    
 }
 
-inline bool BlockPointMap::GetBlock3Id(const Eigen::Vector3f &pos, Eigen::Vector3i &blkid){//check
+inline bool Ripneon::GetBlock3Id(const Eigen::Vector3f &pos, Eigen::Vector3i &blkid){//check
     // Eigen::Vector3i pos3;
 
     // cout<<"pos:"<<pos.transpose()<<endl;
@@ -654,7 +654,7 @@ inline bool BlockPointMap::GetBlock3Id(const Eigen::Vector3f &pos, Eigen::Vector
     }
 }
 
-inline int BlockPointMap::GetBlockId(const Eigen::Vector3f &pos){//check
+inline int Ripneon::GetBlockId(const Eigen::Vector3f &pos){//check
     if(InsideMap(pos)){
         Eigen::Vector3f dpos = pos - origin_;
         Eigen::Vector3i posid;
@@ -668,7 +668,7 @@ inline int BlockPointMap::GetBlockId(const Eigen::Vector3f &pos){//check
     }
 }
 
-inline int BlockPointMap::GetBlockId(const Eigen::Vector3i &pos){//check, pos: block id/carefully use 
+inline int Ripneon::GetBlockId(const Eigen::Vector3i &pos){//check, pos: block id/carefully use 
     if(pos(0) < 0 || pos(1) < 0 || pos(2) < 0 ||
         pos(0) >=  block_num_(0) || pos(1) >= block_num_(1) || pos(2) >= block_num_(2)){
             return -1;
@@ -678,7 +678,7 @@ inline int BlockPointMap::GetBlockId(const Eigen::Vector3i &pos){//check, pos: b
     }
 }
 
-inline int BlockPointMap::GetLocalBlockId(const Eigen::Vector3i &pos){
+inline int Ripneon::GetLocalBlockId(const Eigen::Vector3i &pos){
     // if(!InsideMap(pos)) return -1;
     for(int dim = 0; dim < 3; dim++){
         if(pos(dim) < local_origin_idx_(dim) || pos(dim) > local_up_idx_(dim)){
@@ -690,7 +690,7 @@ inline int BlockPointMap::GetLocalBlockId(const Eigen::Vector3i &pos){
     return p(2)*lbn_x_(1) + p(1)*lbn_x_(0) + p(0);
 }
 
-inline int BlockPointMap::GetLocalBlockId(const Eigen::Vector3f &pos){
+inline int Ripneon::GetLocalBlockId(const Eigen::Vector3f &pos){
     for(int dim = 0; dim < 3; dim++){
         if(pos(dim) < local_lowbd_(dim) || pos(dim) > local_upbd_(dim)){
             return -2;
@@ -706,7 +706,7 @@ inline int BlockPointMap::GetLocalBlockId(const Eigen::Vector3f &pos){
 }
 
 
-// inline uint16_t BlockPointMap::GetVoxId(const Eigen::Vector3f &pos, const shared_ptr<PV_Block> &GB){//don't check, pos of world
+// inline uint16_t Ripneon::GetVoxId(const Eigen::Vector3f &pos, const shared_ptr<PV_Block> &GB){//don't check, pos of world
 //     Eigen::Vector3f dpos = pos - origin_ - GB->origin_.cast<float>()*resolution_;
 //     Eigen::Vector3i posid;
 //     posid.x() = floor(dpos(0) * res_inv_);
@@ -716,12 +716,12 @@ inline int BlockPointMap::GetLocalBlockId(const Eigen::Vector3f &pos){
 //     return posid(2) * block_size_.x() * block_size_.y() + posid(1) * block_size_.x() + posid(0);
 // }
 
-// inline uint16_t BlockPointMap::GetVoxId(const Eigen::Vector3i &pos, const shared_ptr<PV_Block> &GB){//don't check, pos of world
+// inline uint16_t Ripneon::GetVoxId(const Eigen::Vector3i &pos, const shared_ptr<PV_Block> &GB){//don't check, pos of world
 //     Eigen::Vector3i dpos = pos - GB->origin_;
 //     return dpos(2)*(block_size_.x())*(block_size_.y()) + dpos(1)*(block_size_.x()) + dpos(0);
 // }
 
-inline Eigen::Vector3f BlockPointMap::Id2LocalPosDebug(const Eigen::Vector3i &PVB_or, uint16_t &vid){
+inline Eigen::Vector3f Ripneon::Id2LocalPosDebug(const Eigen::Vector3i &PVB_or, uint16_t &vid){
     int xi, yi, zi, vi = vid;
 
     xi = vi % bs_x_(0);
@@ -738,7 +738,7 @@ inline Eigen::Vector3f BlockPointMap::Id2LocalPosDebug(const Eigen::Vector3i &PV
     return pt;
 }
 
-inline Eigen::Vector3f BlockPointMap::Id2LocalDiffPos(const uint16_t &vid){
+inline Eigen::Vector3f Ripneon::Id2LocalDiffPos(const uint16_t &vid){
     int xi, yi, zi, vi = vid;
     xi = vi % bs_x_(0);
     zi = vi / bs_x_(1);
@@ -747,7 +747,7 @@ inline Eigen::Vector3f BlockPointMap::Id2LocalDiffPos(const uint16_t &vid){
 }
 
 
-inline Eigen::Vector3f BlockPointMap::Id2LocalPos(const Eigen::Vector3i &PVB_or, const uint16_t &vid){
+inline Eigen::Vector3f Ripneon::Id2LocalPos(const Eigen::Vector3i &PVB_or, const uint16_t &vid){
     int xi, yi, zi, vi = vid;
     xi = vi % bs_x_(0);
     zi = vi / bs_x_(1);
@@ -759,7 +759,7 @@ inline Eigen::Vector3f BlockPointMap::Id2LocalPos(const Eigen::Vector3i &PVB_or,
     return pt;
 }
 
-inline Eigen::Vector3f BlockPointMap::Id2LocalPos(const Eigen::Vector3i &PVB_or, const uint32_t &vid){
+inline Eigen::Vector3f Ripneon::Id2LocalPos(const Eigen::Vector3i &PVB_or, const uint32_t &vid){
     int xi, yi, zi;
     xi = vid % block_size_(0);
     zi = vid / bs_x_(1);
@@ -771,14 +771,14 @@ inline Eigen::Vector3f BlockPointMap::Id2LocalPos(const Eigen::Vector3i &PVB_or,
     return pt;
 }
 
-// inline Eigen::Vector3f BlockPointMap::Id2LocalPos(const shared_ptr<PV_Block> &GB, const int &id){
+// inline Eigen::Vector3f Ripneon::Id2LocalPos(const shared_ptr<PV_Block> &GB, const int &id){
 //     int x = id % block_size_(0);
 //     int y = ((id - x)/block_size_(0)) % block_size_(1);
 //     int z = ((id - x) - y*block_size_(0))/block_size_(1)/block_size_(0);
 //     return Eigen::Vector3f((double(x)+0.5)*resolution_,(double(y)+0.5)*resolution_,(double(z)+0.5)*resolution_)+origin_ + GB->origin_.cast<double>() * resolution_;
 // }
 
-inline bool BlockPointMap::InsideMap(const Eigen::Vector3i &pos){
+inline bool Ripneon::InsideMap(const Eigen::Vector3i &pos){
     // cout<<"dpos:"<<dpos.transpose()<<endl;
     if(pos(0) < 0 || pos(1) < 0 || pos(2) < 0 ||
         pos(0) >=  voxel_num_(0) || pos(1) >= voxel_num_(1) || pos(2) >= voxel_num_(2))
@@ -786,21 +786,21 @@ inline bool BlockPointMap::InsideMap(const Eigen::Vector3i &pos){
     return true;
 }
 
-inline bool BlockPointMap::InsideMap(const Eigen::Vector3f &pos){
+inline bool Ripneon::InsideMap(const Eigen::Vector3f &pos){
     if(pos(0) < map_lowbd_(0)|| pos(1) < map_lowbd_(1)|| pos(2) < map_lowbd_(2)||
         pos(0) >  map_upbd_(0) || pos(1) > map_upbd_(1) || pos(2) > map_upbd_(2) )
         return false;
     return true;
 }
 
-inline bool BlockPointMap::InsideLocalMap(const Eigen::Vector3f &pos){
+inline bool Ripneon::InsideLocalMap(const Eigen::Vector3f &pos){
     if(pos(0) < local_lowbd_(0)|| pos(1) < local_lowbd_(1)|| pos(2) < local_lowbd_(2)||
         pos(0) >  local_upbd_(0) || pos(1) > local_upbd_(1) || pos(2) > local_upbd_(2) )
         return false;
     return true;
 }
 
-inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx,
+inline void Ripneon::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx,
                                          const Eigen::Vector3f &p, bool &om){
     Eigen::Vector3i pi;
     pi(2) = idx.second / bs_x_(1);
@@ -931,7 +931,7 @@ inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list
     }
 }
 
-inline void BlockPointMap::BfsExpandDebug(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx, Eigen::Vector3f &pt){
+inline void Ripneon::BfsExpandDebug(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx, Eigen::Vector3f &pt){
     Eigen::Vector3i p;
     p(2) = idx.second / bs_x_(1);
     p(1) = (idx.second - p(2) * bs_x_(1)) / bs_x_(0);
@@ -998,7 +998,7 @@ inline void BlockPointMap::BfsExpandDebug(vector<pair<uint32_t, uint16_t>> &open
     }
 }
 
-inline void BlockPointMap::GetRayEndInsideLocalAndGlobalMap(const Eigen::Vector3f &start, Eigen::Vector3f &end, bool &occ){
+inline void Ripneon::GetRayEndInsideLocalAndGlobalMap(const Eigen::Vector3f &start, Eigen::Vector3f &end, bool &occ){
     Eigen::Vector3f upbd, lowbd;
     for(int dim = 0; dim < 3; dim++){
         upbd(dim) = min(local_upbd_(dim), map_upbd_(dim));
@@ -1039,7 +1039,7 @@ inline void BlockPointMap::GetRayEndInsideLocalAndGlobalMap(const Eigen::Vector3
     end = (end - start) * min(lx, min(ly, lz)) + start;
 }
 
-inline void BlockPointMap::BfsNeighbours(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx){
+inline void Ripneon::BfsNeighbours(vector<pair<uint32_t, uint16_t>> &open_list, const pair<uint32_t, uint16_t> &idx){
     Eigen::Vector3i p;
     p(2) = idx.second / bs_x_(1);
     p(1) = (idx.second - p(2) * bs_x_(1)) / bs_x_(0);
@@ -1073,31 +1073,31 @@ inline void BlockPointMap::BfsNeighbours(vector<pair<uint32_t, uint16_t>> &open_
     }
 }
 
-inline Eigen::Vector3f BlockPointMap::IdtoPos(const int &id){
+inline Eigen::Vector3f Ripneon::IdtoPos(const int &id){
     int x = id % voxel_num_(0);
     int y = ((id - x)/voxel_num_(0)) % voxel_num_(1);
     int z = ((id - x) - y*voxel_num_(0))/voxel_num_(1)/voxel_num_(0);
     return Eigen::Vector3f((float(x)+0.5)*resolution_,(float(y)+0.5)*resolution_,(float(z)+0.5)*resolution_)+origin_;
 }
 
-inline int BlockPointMap::PostoId(const Eigen::Vector3f &pos){
+inline int Ripneon::PostoId(const Eigen::Vector3f &pos){
     return floor((pos(2)-origin_(2))*res_inv_)*voxel_num_(0)*voxel_num_(1)+
         floor((pos(1)-origin_(1))*res_inv_)*voxel_num_(0)+floor((pos(0)-origin_(0))*res_inv_);
 }
 
-inline Eigen::Vector3i BlockPointMap::PostoId3(const Eigen::Vector3f &pos){
+inline Eigen::Vector3i Ripneon::PostoId3(const Eigen::Vector3f &pos){
     return Eigen::Vector3i((int)floor((pos(0) - origin_(0))*res_inv_), (int)floor((pos(1) - origin_(1))*res_inv_),
          (int)floor((pos(2) - origin_(2))*res_inv_)); 
 }
 
-inline void BlockPointMap::InitRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size){
+inline void Ripneon::InitRdImg(RdImg &img, const uint16_t &h_size, const uint16_t &v_size){
     img.depth_.resize(v_size);
     for(uint16_t i = 0; i < v_size; i++){
         img.depth_[i].resize(h_size, {-1.0f, -1.0f});
     }
 }
 
-inline void BlockPointMap::ResetRdImg(RdImg &img){
+inline void Ripneon::ResetRdImg(RdImg &img){
     for (auto &occ_idx : img.points_idx_){
         img.depth_[occ_idx.first][occ_idx.second].second = -1.0f;
         img.depth_[occ_idx.first][occ_idx.second].first = -1.0f;
@@ -1105,7 +1105,7 @@ inline void BlockPointMap::ResetRdImg(RdImg &img){
     img.points_idx_.clear();
 }
 
-inline bool BlockPointMap::LoadRdImgPt(RdImg &img, const Eigen::Vector3f &p){
+inline bool Ripneon::LoadRdImgPt(RdImg &img, const Eigen::Vector3f &p){
     pair<uint16_t, uint16_t> idx;
     if(Pos2ImgIdx(idx, p)){
         float r = p(0) * p(0) + p(1) * p(1) + p(2) * p(2);
@@ -1128,7 +1128,7 @@ inline bool BlockPointMap::LoadRdImgPt(RdImg &img, const Eigen::Vector3f &p){
     return false;
 }
 
-inline bool BlockPointMap::Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen::Vector3f &p){
+inline bool Ripneon::Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen::Vector3f &p){
     float theta, psi;
     psi = atan2(p(2), sqrt(p(0) * p(0) + p(1) * p(1)));
     if(abs(psi) > sing_ang_) return false; // singular point
@@ -1141,7 +1141,7 @@ inline bool BlockPointMap::Pos2ImgIdx(pair<uint16_t, uint16_t> &idx, const Eigen
     return true;
 }
 
-inline std_msgs::ColorRGBA BlockPointMap::Getcolor(const float &z){
+inline std_msgs::ColorRGBA Ripneon::Getcolor(const float &z){
     std_msgs::ColorRGBA color;
     color.a = 1.0;
     if(z > map_upbd_(2)){
@@ -1162,38 +1162,10 @@ inline std_msgs::ColorRGBA BlockPointMap::Getcolor(const float &z){
     return color;
 }
 
-inline void BlockPointMap::StopageDebug(string c){
+inline void Ripneon::StopageDebug(string c){
     std::cout << "\033[0;31m "<<c<<" \033[0m" << std::endl;    
     // ros::shutdown();
     getchar();
 }
 
 #endif
-
-//                 @@@@@
-//                 ##**#%@@
-//           @@@@%*-:::--+%
-//         @@%#*%#-::::=:.+@%
-//        @#=:..-#-.:::+++#@%
-//       @#:...:.:#-...:*@@%
-//     @%=........-#:++=+%@%
-//    @%- . =:.....+*-...:#@%
-//    @%: . =#......#: ... +@%
-//    @%:   -:.....:#..... :%@
-//      @*: ...... -* ..... =@%
-//       @%=:... . -= ..... +@%
-//        @@*==--::--:...  .%@%
-//        @+=++++=======--=*@%
-//       @#++++==========+@@
-//      @#++++====-=======*%
-//     %*+++===--===----===+%
-//    #*++===--=*%%%#=-=====*@
-//  *++==--+%@@%%%@%*--====#@
-// #*====-=#@        @#=--===%@
-// #*+=--+##          @@*=--=+#@
-// #*+++=*#              @%+=+++%
-// #*++=+#*                #++++*#
-// #*++=+#                  #=+++#
-// #*+++#                   %*=++*#
-// #++=*%                   #%+=++#
-                            

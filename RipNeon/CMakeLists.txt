@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.0.2)
-project(PbMap)
+project(RipNeon)
 
 add_definitions(-std=c++14)
 set(CMAKE_BUILD_TYPE Release)
@@ -12,7 +12,7 @@ include_directories(
 )
 
 cs_add_library(${PROJECT_NAME}_raycast src/raycast.cpp)
-cs_add_library(${PROJECT_NAME}_grid src/block_point_map.cpp src/voxel_io.cpp  src/raycast.cpp src/debug.cpp)
+cs_add_library(${PROJECT_NAME}_grid src/ripneon_map.cpp src/voxel_io.cpp  src/raycast.cpp src/debug.cpp)
 # cs_add_library(${PROJECT_NAME}_color src/color_manager.cpp)
 
 # target_link_libraries(${PROJECT_NAME}_grid ${PROJECT_NAME}_raycast)

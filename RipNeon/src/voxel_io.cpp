@@ -1,7 +1,7 @@
-#include <PbMap/point_block_struct.h>
-#include <PbMap/point_block_map.h>
+#include <RipNeon/ripneon_struct.h>
+#include <RipNeon/ripneon_map.h>
 
-void BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
+void Ripneon::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     if(GB->PvbFlags_ & PVB_EMPTY) return; // dont save empty GB
 
     if(!GB->PvbFlags_ & PVB_SHOW) {
@@ -56,7 +56,7 @@ void BlockPointMap::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     return;
 }
 
-void BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
+void Ripneon::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     GB = make_shared<PV_Block>();
     if(bid < 0){
         GB = NULL;
@@ -113,7 +113,7 @@ void BlockPointMap::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     return;
 }
 
-void BlockPointMap::SaveDataThread(){
+void Ripneon::SaveDataThread(){
     shared_ptr<PV_Block> GB;
     string p;
 
@@ -194,7 +194,7 @@ void BlockPointMap::SaveDataThread(){
     }
 }
 
-void BlockPointMap::ReadDataThread(){
+void Ripneon::ReadDataThread(){
     int bid, lid;
     string p;
     string mp = map_path_ + "/";

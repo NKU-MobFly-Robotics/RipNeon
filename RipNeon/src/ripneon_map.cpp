@@ -1,8 +1,8 @@
-#include <PbMap/point_block_struct.h>
-#include <PbMap/point_block_map.h>
+#include <RipNeon/ripneon_struct.h>
+#include <RipNeon/ripneon_map.h>
 
 
-void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
+void Ripneon::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     nh_ = nh;
     nh_private_ = nh_private;
     std::string ns = ros::this_node::getName();
@@ -318,7 +318,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 
 	vox_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/voxvis", 10);
 	pts_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/points", 10);
-	vis_timer_ = nh_.createTimer(ros::Duration(1.0 / show_freq_), &BlockPointMap::ShowMapCallback, this);
+	vis_timer_ = nh_.createTimer(ros::Duration(1.0 / show_freq_), &Ripneon::ShowMapCallback, this);
 
     cout<<"color_list_:"<<color_list_.size()<<endl;
 
@@ -340,7 +340,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     stat_n_ = 0;
     if(stat_){
         stat_pub_ = nh.advertise<std_msgs::Float32>(ns + "/PointBlock/stat_v", 1);
-        stat_timer_ = nh.createTimer(ros::Duration(0.5), &BlockPointMap::StatisticV, this);
+        stat_timer_ = nh.createTimer(ros::Duration(0.5), &Ripneon::StatisticV, this);
         CS_.init(nh, nh_private);
     }
 
@@ -349,7 +349,7 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     cout<<"stat_lowbd_:"<<stat_lowbd_.transpose()<<endl;
 }
 
-void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
+void Ripneon::SetPose(const geometry_msgs::Pose &pose){
     Eigen::Quaternionf q;
     q.x() = pose.orientation.x;
     q.y() = pose.orientation.y;
@@ -364,7 +364,7 @@ void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
     have_pose_ = true;
 }
 
-void BlockPointMap::CheckAccuracy(string gt_path, string test_path){
+void Ripneon::CheckAccuracy(string gt_path, string test_path){
     std::vector<std::string> files;
     DIR *dir;
     struct dirent *ent;
@@ -575,7 +575,7 @@ void BlockPointMap::CheckAccuracy(string gt_path, string test_path){
     // cout<<"freenum:"<<"  cast:"<<free_num<<"  key:"<<fr<<endl;
 }
 
-bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
+bool Ripneon::ResetLocalMap(const Eigen::Vector3f &p){
     double t0 = ros::WallTime::now().toSec();
     Eigen::Vector3f new_origin, half_blk_, add_half_blk_;
     Eigen::Vector3i new_origin_idx, new_up_idx, it, diff;
@@ -658,7 +658,7 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     ROS_WARN("save0");
     std::vector<std::thread> threads_w;
     for(int i = 0; i < thread_num_; i++){
-        threads_w.emplace_back(&BlockPointMap::SaveDataThread, this);
+        threads_w.emplace_back(&Ripneon::SaveDataThread, this);
     }
     for(auto &t : threads_w){
         t.join();
@@ -721,7 +721,7 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     cout<<"PVBs_.size:"<<PVBs_.size()<<endl;
     std::vector<std::thread> threads_r;
     for(int i = 0; i < thread_num_; i++){
-        threads_r.emplace_back(&BlockPointMap::ReadDataThread, this);
+        threads_r.emplace_back(&Ripneon::ReadDataThread, this);
     }
     for(auto &t : threads_r){
         t.join();
@@ -751,7 +751,7 @@ bool BlockPointMap::ResetLocalMap(const Eigen::Vector3f &p){
     return true;
 }
 
-void BlockPointMap::SaveAll(){
+void Ripneon::SaveAll(){
     cout<<"save all"<<endl;
     Eigen::Vector3i it;
 
@@ -765,7 +765,7 @@ void BlockPointMap::SaveAll(){
     }
     std::vector<std::thread> threads_w;
     for(int i = 0; i < thread_num_; i++){
-        threads_w.emplace_back(&BlockPointMap::SaveDataThread, this);
+        threads_w.emplace_back(&Ripneon::SaveDataThread, this);
     }
     for(auto &t : threads_w){
         t.join();
@@ -773,7 +773,7 @@ void BlockPointMap::SaveAll(){
     cout<<"save end"<<endl;
 }
 
-bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
+bool Ripneon::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
     // ROS_WARN("InsertPts0");
     if(!have_pose_) return false;
     double ts = ros::WallTime::now().toSec();
@@ -1312,7 +1312,7 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
     return true;
 }
 
-bool BlockPointMap::InsertPtsCast(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
+bool Ripneon::InsertPtsCast(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
     if(!have_pose_) return false;
     double ts = ros::WallTime::now().toSec();
 
@@ -1427,7 +1427,7 @@ bool BlockPointMap::InsertPtsCast(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl
     return true;
 }
 
-double BlockPointMap::GetMemory(){
+double Ripneon::GetMemory(){
     double mem = 0;
     mem += PVBs_.size() * sizeof(shared_ptr<PV_Block>);
     // cout<<"mem1:"<<mem / 1024.0 / 1024.0<<endl;
@@ -1445,7 +1445,7 @@ double BlockPointMap::GetMemory(){
 }
 
 
-void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
+void Ripneon::ShowMapCallback(const ros::TimerEvent &e){
     visualization_msgs::MarkerArray mka;
     visualization_msgs::Marker mk_c, ml_p;
     mk_c.action = visualization_msgs::Marker::ADD;
@@ -1550,7 +1550,7 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
     if(mka.markers.size() > 0) vox_pub_.publish(mka);
 }
 
-void BlockPointMap::DebugShow(){
+void Ripneon::DebugShow(){
     int i = 0;
     Eigen::Vector3f Pt;
     // ROS_WARN("DebugShow");
@@ -1617,7 +1617,7 @@ void BlockPointMap::DebugShow(){
     }
 }
 
-void BlockPointMap::DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector3f> &free, vector<Eigen::Vector3f> &free_cast, vector<Eigen::Vector3f> &unknown){
+void Ripneon::DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector3f> &free, vector<Eigen::Vector3f> &free_cast, vector<Eigen::Vector3f> &unknown){
     visualization_msgs::Marker mk;
     mk.action = visualization_msgs::Marker::ADD;
     mk.pose.orientation.w = 1.0;
@@ -1680,7 +1680,7 @@ void BlockPointMap::DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector
     debug_pub_.publish(mk);
 }
 
-void BlockPointMap::DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector3f> &delete_occ, vector<Eigen::Vector3f> &cam_occ){
+void Ripneon::DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector3f> &delete_occ, vector<Eigen::Vector3f> &cam_occ){
     visualization_msgs::Marker mk_o, ml_d;
     mk_o.action = visualization_msgs::Marker::ADD;
     mk_o.pose.orientation.w = 1.0;
@@ -1765,7 +1765,7 @@ void BlockPointMap::DebugShow(vector<Eigen::Vector3f> &occ, vector<Eigen::Vector
     }
 }
 
-void BlockPointMap::DebugShow(vector<Eigen::Vector3f> &read_blk, bool blk){
+void Ripneon::DebugShow(vector<Eigen::Vector3f> &read_blk, bool blk){
     if(read_blk.size() == 0) return;
     visualization_msgs::Marker mk_o;
     mk_o.action = visualization_msgs::Marker::ADD;
@@ -1801,7 +1801,7 @@ void BlockPointMap::DebugShow(vector<Eigen::Vector3f> &read_blk, bool blk){
     debug_pub_.publish(mk_o);
 }
 
-void BlockPointMap::DebugShow(vector<uint32_t> &blks, vector<uint16_t> &vs){
+void Ripneon::DebugShow(vector<uint32_t> &blks, vector<uint16_t> &vs){
     visualization_msgs::Marker mk_o;
     mk_o.action = visualization_msgs::Marker::ADD;
     mk_o.pose.orientation.w = 1.0;
@@ -1828,7 +1828,7 @@ void BlockPointMap::DebugShow(vector<uint32_t> &blks, vector<uint16_t> &vs){
 }
 
 
-void BlockPointMap::StatisticV(const ros::TimerEvent &e){
+void Ripneon::StatisticV(const ros::TimerEvent &e){
 
 }
 

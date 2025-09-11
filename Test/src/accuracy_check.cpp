@@ -7,11 +7,11 @@
 #include <message_filters/sync_policies/exact_time.h>
 #include <message_filters/time_synchronizer.h>
 // #include <glog/logging.h>
-#include <PbMap/point_block_map.h>
+#include <RipNeon/ripneon_map.h>
 #include <unistd.h>
 #include <sys/resource.h>
 
-BlockPointMap *BPM_;
+Ripneon *BPM_;
 
 int main(int argc, char** argv){
 
@@ -30,7 +30,7 @@ int main(int argc, char** argv){
     nh_private.param(ns + "/PointBlock/TestPath", 
         test_path, test_path);
 
-    BPM_ = new BlockPointMap;
+    BPM_ = new Ripneon;
     BPM_->Init(nh, nh_private);
     BPM_->CheckAccuracy(gt_path, test_path);
     ros::spin();
