@@ -23,6 +23,7 @@
   <depend>visualization_msgs</depend>
   <depend>pcl_conversions</depend>
   <depend>pcl_ros</depend>
+  <depend>tf2</depend>
   <depend>glog_catkin</depend>  
   <depend>PbMap</depend>  
 

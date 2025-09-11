@@ -50,8 +50,8 @@ PointBlock/sensor_max_range: 80.0
 # PointBlock/LocalBlockNumZ: 12
 # PointBlock/sensor_max_range: 20.0
 
-PointBlock/resolution: 0.5
-# PointBlock/resolution: 0.25
+# PointBlock/resolution: 0.5
+PointBlock/resolution: 0.25
 # PointBlock/resolution: 0.125
 PointBlock/world_frame_pts: false
 PointBlock/occ_max: 0.95
@@ -68,7 +68,7 @@ PointBlock/rot_y: 0.0
 PointBlock/rot_z: 0.0
 PointBlock/rot_w: 1.0
 # PointBlock/Path: /home/charliedog/rosprojects/Point_DTG/map
-PointBlock/Path: /home/charliedog/rosprojects/MyLife/map
+PointBlock/Path: /home/charliedog/rosprojects/MyLife/map/new
 
 PointBlock/thread_num: 8
 

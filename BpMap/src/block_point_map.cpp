@@ -326,17 +326,17 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
 	nh_private_.param(ns + "/PointBlock/statistic_v", 
 		stat_, false);
     nh_private_.param(ns + "/Exp/maxX", 
-        stat_upbd_.x(), -10.0f);
+        stat_upbd_.x(), -1000.0f);
     nh_private_.param(ns + "/Exp/maxY", 
-        stat_upbd_.y(), -10.0f);
+        stat_upbd_.y(), -1000.0f);
     nh_private_.param(ns + "/Exp/maxZ", 
-        stat_upbd_.z(), 0.0f);
+        stat_upbd_.z(), 500.0f);
     nh_private_.param(ns + "/Exp/minX", 
-        stat_lowbd_.x(), 10.0f);
+        stat_lowbd_.x(), 1000.0f);
     nh_private_.param(ns + "/Exp/minY", 
-        stat_lowbd_.y(), 10.0f);
+        stat_lowbd_.y(), 1000.0f);
     nh_private_.param(ns + "/Exp/minZ", 
-        stat_lowbd_.z(), 0.0f);
+        stat_lowbd_.z(), -500.0f);
     stat_n_ = 0;
     if(stat_){
         stat_pub_ = nh.advertise<std_msgs::Float32>(ns + "/PointBlock/stat_v", 1);
@@ -345,7 +345,8 @@ void BlockPointMap::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     }
 
     debug_pub_ = nh_.advertise<visualization_msgs::Marker>(ns + "/PointBlock/debug", 10);
-
+    cout<<"stat_upbd_:"<<stat_upbd_.transpose()<<endl;
+    cout<<"stat_lowbd_:"<<stat_lowbd_.transpose()<<endl;
 }
 
 void BlockPointMap::SetPose(const geometry_msgs::Pose &pose){
@@ -1015,7 +1016,7 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
                 out_ud = true;
                 break;
             } 
-            pt(dim) = (blk->origin_(dim) + block_num_(dim) - 0.5) * resolution_ + origin_(dim);
+            pt(dim) = (blk->origin_(dim) + block_size_(dim) - 0.5) * resolution_ + origin_(dim);
             if(pt(dim) > update_upbd(dim)){
                 out_ud = true;
                 break;
@@ -1084,7 +1085,7 @@ bool BlockPointMap::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
                 out_fc = true;
                 break;
             } 
-            pt(dim) = (blk->origin_(dim) + block_num_(dim) - 0.5) * resolution_ + origin_(dim);
+            pt(dim) = (blk->origin_(dim) + block_size_(dim) - 0.5) * resolution_ + origin_(dim);
             if(pt(dim) > fc_upbd(dim)){
                 out_fc = true;
                 break;
@@ -1449,7 +1450,8 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
     visualization_msgs::Marker mk_c, ml_p;
     mk_c.action = visualization_msgs::Marker::ADD;
     mk_c.pose.orientation.w = 1.0;
-    mk_c.type = visualization_msgs::Marker::POINTS;
+    mk_c.type = visualization_msgs::Marker::CUBE_LIST;
+    // mk_c.lifetime = ros::Duration(80);
     mk_c.scale.x = resolution_;
     mk_c.scale.y = resolution_;
     mk_c.scale.z = resolution_;
@@ -1474,7 +1476,7 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
 
         /** occ voxels **/
         mka.markers.push_back(mk_c);
-        mka.markers.back().id = b->id_*2;
+        mka.markers.back().id = b->id_*3;
         // mka.markers.back().id = i*2;
         // cout<<"show2"<<endl;
         // int occ_num = 0;
@@ -1506,23 +1508,41 @@ void BlockPointMap::ShowMapCallback(const ros::TimerEvent &e){
 
         /** frontier voxels **/
         mka.markers.push_back(mk_c);
-        mka.markers.back().id = b->id_*2 + 1;
-        // mka.markers.back().id = i*2 + 1;
-        mka.markers.back().color.a = 0.2;
+        mka.markers.back().id = b->id_*3 + 1;
+        mka.markers.back().color.a = 0.20;
         mka.markers.back().color.g = 1.0;
+        mka.markers.push_back(mk_c);
+        mka.markers.back().id = b->id_*3 + 2;
+        mka.markers.back().color.a = 0.15;
+        mka.markers.back().color.b = 0.2;
+        mka.markers.back().color.g = 1.0;
+        mka.markers.back().color.r = 1.0;
+        int idx = mka.markers.size() - 1;
+
         // vector<pair<uint32_t, uint16_t>> neighbours;
         if(show_fontier_){
             for(auto &p : b->fron_idx_){
                 Pt = Id2LocalPos(b->origin_, p);
+
                 pt.x = Pt(0);
                 pt.y = Pt(1);
                 pt.z = Pt(2);
-                mka.markers.back().points.push_back(pt);
+                if(Pt(0) > stat_upbd_(0) || Pt(1) > stat_upbd_(1) || Pt(2) > stat_upbd_(2) || 
+                    Pt(0) < stat_lowbd_(0) || Pt(1) < stat_lowbd_(1) || Pt(2) < stat_lowbd_(2)) {
+                    mka.markers[idx].points.push_back(pt);
+                    }
+                else{
+                    mka.markers[idx - 1].points.push_back(pt);
+                }
+                
             }
         }
 
-        if(mka.markers.back().points.size() == 0){
-            mka.markers.back().action = visualization_msgs::Marker::DELETE;
+        if(mka.markers[idx].points.size() == 0){
+            mka.markers[idx].action = visualization_msgs::Marker::DELETE;
+        }
+        if(mka.markers[idx - 1].points.size() == 0){
+            mka.markers[idx - 1].action = visualization_msgs::Marker::DELETE;
         }
         i++;
 

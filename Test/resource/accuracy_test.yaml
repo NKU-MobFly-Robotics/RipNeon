@@ -34,10 +34,10 @@ PointBlock/rot_w: 1.0
 PointBlock/Path: /home/charliedog/rosprojects/MyLife/map
 # PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/cast4
 # PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/accuracy/cast_04_05
-PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/accuracy/cast_07_05
+PointBlock/GroundTruthPath: /home/charliedog/rosprojects/MyLife/map/accuracy/cast_09_05
 # PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/key3
 # PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/accuracy/key_04_05
-PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/accuracy/key07_05
+PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/accuracy/key_09_05
 # PointBlock/TestPath: /home/charliedog/rosprojects/MyLife/map/key2
 
 PointBlock/thread_num: 8

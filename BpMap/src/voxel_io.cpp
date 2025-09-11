@@ -149,6 +149,8 @@ void BlockPointMap::SaveDataThread(){
 
         vox_io_mutex_.unlock();
         GB = PVBs_[lid];
+        if(GB->PvbFlags_ & PVB_EMPTY) continue;
+
         p = map_path_ + "/" + to_string(id);
 
         /* open file */

@@ -6,7 +6,9 @@
 #include <message_filters/sync_policies/approximate_time.h>
 #include <message_filters/sync_policies/exact_time.h>
 #include <message_filters/time_synchronizer.h>
-// #include <glog/logging.h>
+#include <geometry_msgs/TransformStamped.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <glog/logging.h>
 #include <PbMap/point_block_map.h>
 #include <unistd.h>
 #include <sys/resource.h>
@@ -64,6 +66,7 @@ void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     // getrusage(RUSAGE_SELF, &usage);
     // cout<<"memory:"<<usage.ru_maxrss / 1024.0<<endl;
     cout<<"pt num:"<<points->points.size()<<endl;
+
 }
 
 void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
@@ -109,6 +112,8 @@ void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     // getrusage(RUSAGE_SELF, &usage);
     // cout<<usage.ru_maxrss / 1024.0<<endl;
     cout<<"pt num:"<<points->points.size()<<endl;
+
+
 }
 
 
@@ -126,9 +131,9 @@ int main(int argc, char** argv){
     ros::init(argc, argv, "pbmap_test_node");
     ros::NodeHandle nh, nh_private("~");
 
-    // google::InitGoogleLogging(argv[0]);
-    // google::ParseCommandLineFlags(&argc, &argv, true);
-    // google::InstallFailureSignalHandler();
+    google::InitGoogleLogging(argv[0]);
+    google::ParseCommandLineFlags(&argc, &argv, true);
+    google::InstallFailureSignalHandler();
 
     typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::PointCloud2, nav_msgs::Odometry>
         SyncPolicyPclOdom;

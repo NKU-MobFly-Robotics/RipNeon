@@ -8,7 +8,7 @@
         <remap from="/odom" to="/lio_odom"/>
         
         <!-- /lio_odom -->
-        <param name="world_pt" type="bool" value="true"/>    
+        <param name="world_pt" type="bool" value="false"/>    
     </node>
 
     <node name="rvizvisualisation" pkg="rviz" type="rviz" output="screen" args="-d $(find Test)/rviz/pbmap.rviz" />

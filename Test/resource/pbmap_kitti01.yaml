@@ -2,7 +2,7 @@
 PointBlock/show_freq: 3
 PointBlock/show_voxel: true
 PointBlock/show_pts: false
-PointBlock/show_frontier: false
+PointBlock/show_frontier: true
 
 ### mapping data
 PointBlock/minX: -1210.0
@@ -16,9 +16,19 @@ PointBlock/blockX: 20
 PointBlock/blockY: 20
 PointBlock/blockZ: 20
 
-# PointBlock/LocalBlockNumX: 17 
-# PointBlock/LocalBlockNumY: 17
-# PointBlock/LocalBlockNumZ: 3
+# PointBlock/LocalBlockNumX: 19 
+# PointBlock/LocalBlockNumY: 19
+# PointBlock/LocalBlockNumZ: 5
+# PointBlock/sensor_max_range: 80.0
+
+# PointBlock/LocalBlockNumX: 35 
+# PointBlock/LocalBlockNumY: 35
+# PointBlock/LocalBlockNumZ: 9
+# PointBlock/sensor_max_range: 80.0
+
+# PointBlock/LocalBlockNumX: 67 
+# PointBlock/LocalBlockNumY: 67
+# PointBlock/LocalBlockNumZ: 15
 # PointBlock/sensor_max_range: 80.0
 
 # PointBlock/LocalBlockNumX: 33 
@@ -26,15 +36,12 @@ PointBlock/blockZ: 20
 # PointBlock/LocalBlockNumZ: 5
 # PointBlock/sensor_max_range: 80.0
 
-PointBlock/LocalBlockNumX: 65 
-PointBlock/LocalBlockNumY: 65
-PointBlock/LocalBlockNumZ: 9
-PointBlock/sensor_max_range: 80.0
 
-# PointBlock/LocalBlockNumX: 17 
-# PointBlock/LocalBlockNumY: 17
-# PointBlock/LocalBlockNumZ: 5
-# PointBlock/sensor_max_range: 40.0
+
+PointBlock/LocalBlockNumX: 17 
+PointBlock/LocalBlockNumY: 17
+PointBlock/LocalBlockNumZ: 5
+PointBlock/sensor_max_range: 40.0
 
 # PointBlock/LocalBlockNumX: 9 
 # PointBlock/LocalBlockNumY: 9
@@ -44,8 +51,8 @@ PointBlock/sensor_max_range: 80.0
 
 
 # PointBlock/resolution: 0.5
-# PointBlock/resolution: 0.25
-PointBlock/resolution: 0.125
+PointBlock/resolution: 0.25
+# PointBlock/resolution: 0.125
 PointBlock/world_frame_pts: false
 PointBlock/occ_max: 0.95
 PointBlock/occ_min: 0.45
@@ -68,20 +75,21 @@ PointBlock/thread_num: 8
 ### points lidar image
 # PointBlock/Dtheta: 0.04
 # PointBlock/Dpsi: 0.04
-# PointBlock/Dtheta: 0.02
-# PointBlock/Dpsi: 0.02
-PointBlock/Dtheta: 0.01
-PointBlock/Dpsi: 0.01
+PointBlock/Dtheta: 0.02
+PointBlock/Dpsi: 0.02
+# PointBlock/Dtheta: 0.01
+# PointBlock/Dpsi: 0.01
 ### statistic
 PointBlock/statistic_v: true
-Exp/maxX: 0.0
-Exp/maxY: 0.0
-Exp/maxZ: 0.0
-Exp/minX: 0.0
-Exp/minY: 0.0
-Exp/minZ: 0.0
+Exp/maxX: 105.0
+Exp/maxY: 80.0
+Exp/maxZ: 15.0
+Exp/minX: -1210.0
+Exp/minY: -1930.0
+Exp/minZ: -95.0
 
-Computation/dir: /home/charliedog/data/Mapping/MyLife
+
+Computation/dir: /home/charliedog/data/Mapping/MyLife/new
 Computation/data_num: 0
 
 Computation/vdata_num: 9

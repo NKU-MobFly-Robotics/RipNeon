@@ -26,6 +26,7 @@ PointBlock/resolution: 0.25
 # PointBlock/LocalBlockNumY: 17
 # PointBlock/LocalBlockNumZ: 17
 # PointBlock/resolution: 0.25
+# PointBlock/sensor_max_range: 20.0
 PointBlock/sensor_max_range: 30.0
 PointBlock/world_frame_pts: true
 PointBlock/occ_max: 0.95
@@ -37,9 +38,10 @@ PointBlock/thread_num: 8
 
 
 ### points lidar image
-PointBlock/Dtheta: 0.05
-PointBlock/Dpsi: 0.05
-
+PointBlock/Dtheta: 0.03
+PointBlock/Dpsi: 0.03
+# PointBlock/Dtheta: 0.02
+# PointBlock/Dpsi: 0.02
 ### statistic
 PointBlock/statistic_v: true
 Exp/maxX: 0.0
@@ -49,7 +51,7 @@ Exp/minX: 0.0
 Exp/minY: 0.0
 Exp/minZ: 0.0
 
-Computation/dir: /home/charliedog/data/Mapping/MyLife
+Computation/dir: /home/charliedog/data/Mapping/MyLife/new
 Computation/data_num: 0
 
 Computation/vdata_num: 9

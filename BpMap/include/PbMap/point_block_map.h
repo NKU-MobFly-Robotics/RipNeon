@@ -837,12 +837,36 @@ inline void BlockPointMap::BfsExpand(vector<pair<uint32_t, uint16_t>> &open_list
                 }
             }
 
+            // if(idx_n1.first >= PVBs_.size() || idx_n1.second > PVBs_[idx_n1.first]->vox_.size()){
+            //     cout<<"dim:"<<dim<<endl;
+            //     cout<<"pt:"<<p.transpose()<<endl;
+            //     cout<<"local u:"<<local_upbd_.transpose()<<endl;
+            //     cout<<"local l:"<<local_lowbd_.transpose()<<endl;
+
+            //     cout<<"idx_n1.first:"<<idx_n1.first<<endl;
+            //     cout<<"idx_n1.second:"<<idx_n1.second<<endl;
+            //     cout<<"PVBs_.size():"<<PVBs_.size()<<endl;
+            //     cout<<"PVBs_[idx_n1.first]->vox_.size():"<<PVBs_[idx_n1.first]->vox_.size()<<endl;
+            //     StopageDebug("idx_n1.first >= PVBs_.size() || idx_n1.second > PVBs_[idx_n1.first]->vox_.size()");
+            // }
             vox = &PVBs_[idx_n1.first]->vox_[idx_n1.second];
             if(!(vox->PvFlags_ & PV_FRONTIER_BFS) && vox->log_odds_ < free_thr_){
                 open_list.emplace_back(idx_n1);
                 vox->PvFlags_ |= PV_BFS;
             }
 
+            // if(idx_n2.first >= PVBs_.size() || idx_n2.second > PVBs_[idx_n2.first]->vox_.size()){
+            //     cout<<"dim:"<<dim<<endl;
+            //     cout<<"pt:"<<p.transpose()<<endl;
+            //     cout<<"local u:"<<local_upbd_.transpose()<<endl;
+            //     cout<<"local l:"<<local_lowbd_.transpose()<<endl;
+
+            //     cout<<"idx_n2.first:"<<idx_n2.first<<endl;
+            //     cout<<"idx_n2.second:"<<idx_n2.second<<endl;
+            //     cout<<"PVBs_.size():"<<PVBs_.size()<<endl;
+            //     cout<<"PVBs_[idx_n2.first]->vox_.size():"<<PVBs_[idx_n2.first]->vox_.size()<<endl;
+            //     StopageDebug("idx_n2.first >= PVBs_.size() || idx_n2.second > PVBs_[idx_n2.first]->vox_.size()");
+            // }
             vox = &PVBs_[idx_n2.first]->vox_[idx_n2.second];
             if(!(vox->PvFlags_ & PV_FRONTIER_BFS) && vox->log_odds_ < free_thr_){
                 open_list.emplace_back(idx_n2);
