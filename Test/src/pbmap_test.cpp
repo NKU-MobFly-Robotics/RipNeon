@@ -8,13 +8,14 @@
 #include <message_filters/time_synchronizer.h>
 #include <geometry_msgs/TransformStamped.h>
 #include <tf2_ros/transform_broadcaster.h>
-#include <glog/logging.h>
+// #include <glog/logging.h>
 #include <RipNeon/ripneon_map.h>
 #include <unistd.h>
 #include <sys/resource.h>
 
 Ripneon *BPM_;
 ros::Publisher odom_pub_, pcl_pub_;
+tf2_ros::TransformBroadcaster *br_;
 ros::Timer usage_timer_;
 struct rusage usage;
 double t_mean = 0, t_max = 0;
@@ -67,6 +68,21 @@ void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     // cout<<"memory:"<<usage.ru_maxrss / 1024.0<<endl;
     cout<<"pt num:"<<points->points.size()<<endl;
 
+
+    geometry_msgs::TransformStamped transformStamped;
+    transformStamped.header.stamp = ros::Time::now();
+    transformStamped.header.frame_id = "world";      // 
+    transformStamped.child_frame_id = "odom";  // 
+
+    transformStamped.transform.translation.x = p.x();
+    transformStamped.transform.translation.y = p.y();
+    transformStamped.transform.translation.z = p.z();
+
+    transformStamped.transform.rotation.x = 0;
+    transformStamped.transform.rotation.y = 0;
+    transformStamped.transform.rotation.z = 0;
+    transformStamped.transform.rotation.w = 1;
+    br_->sendTransform(transformStamped);
 }
 
 void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
@@ -113,7 +129,20 @@ void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
     // cout<<usage.ru_maxrss / 1024.0<<endl;
     cout<<"pt num:"<<points->points.size()<<endl;
 
+    geometry_msgs::TransformStamped transformStamped;
+    transformStamped.header.stamp = ros::Time::now();
+    transformStamped.header.frame_id = "world";      // 
+    transformStamped.child_frame_id = "odom";  // 
 
+    transformStamped.transform.translation.x = p.x();
+    transformStamped.transform.translation.y = p.y();
+    transformStamped.transform.translation.z = p.z();
+
+    transformStamped.transform.rotation.x = 0;
+    transformStamped.transform.rotation.y = 0;
+    transformStamped.transform.rotation.z = 0;
+    transformStamped.transform.rotation.w = 1;
+    br_->sendTransform(transformStamped);
 }
 
 
@@ -131,10 +160,10 @@ int main(int argc, char** argv){
     ros::init(argc, argv, "pbmap_test_node");
     ros::NodeHandle nh, nh_private("~");
 
-    google::InitGoogleLogging(argv[0]);
-    google::ParseCommandLineFlags(&argc, &argv, true);
-    google::InstallFailureSignalHandler();
-
+    // google::InitGoogleLogging(argv[0]);
+    // google::ParseCommandLineFlags(&argc, &argv, true);
+    // google::InstallFailureSignalHandler();
+    br_ = new tf2_ros::TransformBroadcaster;
     typedef message_filters::sync_policies::ApproximateTime<sensor_msgs::PointCloud2, nav_msgs::Odometry>
         SyncPolicyPclOdom;
 
@@ -181,6 +210,7 @@ int main(int argc, char** argv){
     cout<<"update total:"<<t_mean * t_num<<endl;
     cout<<"t_num:"<<t_num<<endl;
     cout<<"t_r_num:"<<t_r_num<<endl;
+    delete br_;
     delete BPM_;
     return 0;
 }

@@ -6,7 +6,7 @@
 #include <message_filters/sync_policies/approximate_time.h>
 #include <message_filters/sync_policies/exact_time.h>
 #include <message_filters/time_synchronizer.h>
-#include <glog/logging.h>
+// #include <glog/logging.h>
 #include <sensor_msgs/PointCloud2.h>
 #include <nav_msgs/Odometry.h>
 #include <geometry_msgs/PoseStamped.h>
@@ -197,9 +197,9 @@ int main(int argc, char** argv){
     ros::init(argc, argv, "pbmap_test_node");
     ros::NodeHandle nh, nh_private("~");
 
-    google::InitGoogleLogging(argv[0]);
-    google::ParseCommandLineFlags(&argc, &argv, true);
-    google::InstallFailureSignalHandler();
+    // google::InitGoogleLogging(argv[0]);
+    // google::ParseCommandLineFlags(&argc, &argv, true);
+    // google::InstallFailureSignalHandler();
 
     // pcl_sub = nh.subscribe("/pcl", 1000, &PclCallback);
 

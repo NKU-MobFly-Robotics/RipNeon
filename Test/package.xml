@@ -23,7 +23,7 @@
   <depend>pcl_conversions</depend>
   <depend>pcl_ros</depend>
   <depend>tf2</depend>
-  <depend>glog_catkin</depend>  
+  <!-- <depend>glog_catkin</depend>   -->
   <depend>RipNeon</depend>  
 
   <!-- <depend>NKPlanner</depend> -->

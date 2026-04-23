@@ -16,27 +16,11 @@ PointBlock/blockX: 20
 PointBlock/blockY: 20
 PointBlock/blockZ: 20
 
-# PointBlock/LocalBlockNumX: 19 
-# PointBlock/LocalBlockNumY: 19
-# PointBlock/LocalBlockNumZ: 5
-# PointBlock/sensor_max_range: 80.0
-
-# PointBlock/LocalBlockNumX: 35 
-# PointBlock/LocalBlockNumY: 35
-# PointBlock/LocalBlockNumZ: 9
-# PointBlock/sensor_max_range: 80.0
-
-# PointBlock/LocalBlockNumX: 67 
-# PointBlock/LocalBlockNumY: 67
-# PointBlock/LocalBlockNumZ: 15
-# PointBlock/sensor_max_range: 80.0
 
 # PointBlock/LocalBlockNumX: 33 
 # PointBlock/LocalBlockNumY: 33
 # PointBlock/LocalBlockNumZ: 5
 # PointBlock/sensor_max_range: 80.0
-
-
 
 PointBlock/LocalBlockNumX: 17 
 PointBlock/LocalBlockNumY: 17

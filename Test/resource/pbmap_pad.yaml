@@ -2,15 +2,15 @@
 PointBlock/show_freq: 3
 PointBlock/show_voxel: true
 PointBlock/show_pts: false
-PointBlock/show_frontier: false
+PointBlock/show_frontier: true
 
 ### mapping data
 PointBlock/minX: -1200.0
 PointBlock/minY: -650.0
-PointBlock/minZ: -135.0
+PointBlock/minZ: -60.0
 PointBlock/maxX: 240.0
 PointBlock/maxY: 1200.0
-PointBlock/maxZ: 75.0
+PointBlock/maxZ: 30.0
 PointBlock/blockX: 20
 PointBlock/blockY: 20
 PointBlock/blockZ: 20
@@ -44,12 +44,12 @@ PointBlock/Dpsi: 0.03
 # PointBlock/Dpsi: 0.02
 ### statistic
 PointBlock/statistic_v: true
-Exp/maxX: 0.0
-Exp/maxY: 0.0
-Exp/maxZ: 0.0
-Exp/minX: 0.0
-Exp/minY: 0.0
-Exp/minZ: 0.0
+Exp/maxX: 5000.0
+Exp/maxY: 5000.0
+Exp/maxZ: 5000.0
+Exp/minX: -5000.0
+Exp/minY: -5000.0
+Exp/minZ: -5000.0
 
 Computation/dir: /home/charliedog/data/Mapping/MyLife/new
 Computation/data_num: 0

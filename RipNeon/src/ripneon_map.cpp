@@ -117,6 +117,7 @@ void Ripneon::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
     block_num_.x() = ceil(float(voxel_num_.x()) / block_size_.x());
     block_num_.y() = ceil(float(voxel_num_.y()) / block_size_.y());
     block_num_.z() = ceil(float(voxel_num_.z()) / block_size_.z());
+    voxel_num_ = block_size_.cwiseProduct(block_num_);
 
     bn_x_.x() = block_num_.x();
     bn_x_.y() = block_num_.x() * block_num_.y();
@@ -315,7 +316,7 @@ void Ripneon::Init(ros::NodeHandle &nh, ros::NodeHandle &nh_private){
         color.b = CB[i]/255;
         color_list_.push_back(color);
     }
-
+    fron_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/frontier", 10);
 	vox_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/voxvis", 10);
 	pts_pub_ = nh_.advertise<visualization_msgs::MarkerArray>(ns + "/PointBlock/points", 10);
 	vis_timer_ = nh_.createTimer(ros::Duration(1.0 / show_freq_), &Ripneon::ShowMapCallback, this);
@@ -577,7 +578,7 @@ void Ripneon::CheckAccuracy(string gt_path, string test_path){
 
 bool Ripneon::ResetLocalMap(const Eigen::Vector3f &p){
     double t0 = ros::WallTime::now().toSec();
-    Eigen::Vector3f new_origin, half_blk_, add_half_blk_;
+    Eigen::Vector3f new_origin, half_blk_;
     Eigen::Vector3i new_origin_idx, new_up_idx, it, diff;
 
     for(int dim = 0; dim < 3; dim++){
@@ -1243,7 +1244,9 @@ bool Ripneon::InsertPts(const pcl::PointCloud<pcl::PointXYZ>::Ptr &pcl){
             //     cout<<"n:"<<n.first<<" "<<n.second<<endl;
             //     StopageDebug("IP9");
             // }
-            if(PVBs_[n.first]->vox_[n.second].log_odds_ < 0 && PVBs_[n.first]->vox_[n.second].log_odds_ > free_thr_){
+            // if(PVBs_[n.first]->vox_[n.second].log_odds_ < 0 && PVBs_[n.first]->vox_[n.second].log_odds_ > free_thr_){
+            if(/*PVBs_[n.first]->vox_[n.second].log_odds_ < 0 &&*/ PVBs_[n.first]->vox_[n.second].log_odds_ <= free_thr_){
+               
                 vox->PvFlags_ |= PV_FRONTIER;
                 PVBs_[fue.first]->fron_idx_.emplace_back(fue.second);
                 break;
@@ -1446,7 +1449,7 @@ double Ripneon::GetMemory(){
 
 
 void Ripneon::ShowMapCallback(const ros::TimerEvent &e){
-    visualization_msgs::MarkerArray mka;
+    visualization_msgs::MarkerArray mka, mka_f;
     visualization_msgs::Marker mk_c, ml_p;
     mk_c.action = visualization_msgs::Marker::ADD;
     mk_c.pose.orientation.w = 1.0;
@@ -1506,21 +1509,25 @@ void Ripneon::ShowMapCallback(const ros::TimerEvent &e){
         } 
         // cout<<"show3"<<endl;
 
-        /** frontier voxels **/
-        mka.markers.push_back(mk_c);
-        mka.markers.back().id = b->id_*3 + 1;
-        mka.markers.back().color.a = 0.20;
-        mka.markers.back().color.g = 1.0;
-        mka.markers.push_back(mk_c);
-        mka.markers.back().id = b->id_*3 + 2;
-        mka.markers.back().color.a = 0.15;
-        mka.markers.back().color.b = 0.2;
-        mka.markers.back().color.g = 1.0;
-        mka.markers.back().color.r = 1.0;
-        int idx = mka.markers.size() - 1;
+
 
         // vector<pair<uint32_t, uint16_t>> neighbours;
+        /** frontier voxels **/
+
         if(show_fontier_){
+            mka_f.markers.push_back(mk_c);
+            mka_f.markers.back().id = b->id_*3 + 1;
+            mka_f.markers.back().color.a = 0.5;
+            mka_f.markers.back().color.g = 1.0;
+            mka_f.markers.push_back(mk_c);
+            mka_f.markers.back().id = b->id_*3 + 2;
+            mka_f.markers.back().color.a = 0.15;
+            mka_f.markers.back().color.b = 0.2;
+            mka_f.markers.back().color.g = 1.0;
+            mka_f.markers.back().color.r = 1.0;
+            int idx = mka_f.markers.size() - 1;
+
+
             for(auto &p : b->fron_idx_){
                 Pt = Id2LocalPos(b->origin_, p);
 
@@ -1529,25 +1536,25 @@ void Ripneon::ShowMapCallback(const ros::TimerEvent &e){
                 pt.z = Pt(2);
                 if(Pt(0) > stat_upbd_(0) || Pt(1) > stat_upbd_(1) || Pt(2) > stat_upbd_(2) || 
                     Pt(0) < stat_lowbd_(0) || Pt(1) < stat_lowbd_(1) || Pt(2) < stat_lowbd_(2)) {
-                    mka.markers[idx].points.push_back(pt);
+                    mka_f.markers[idx].points.push_back(pt);
                     }
                 else{
-                    mka.markers[idx - 1].points.push_back(pt);
+                    mka_f.markers[idx - 1].points.push_back(pt);
                 }
                 
             }
-        }
-
-        if(mka.markers[idx].points.size() == 0){
-            mka.markers[idx].action = visualization_msgs::Marker::DELETE;
-        }
-        if(mka.markers[idx - 1].points.size() == 0){
-            mka.markers[idx - 1].action = visualization_msgs::Marker::DELETE;
+            if(mka_f.markers[idx].points.size() == 0){
+                mka_f.markers[idx].action = visualization_msgs::Marker::DELETE;
+            }
+            if(mka_f.markers[idx - 1].points.size() == 0){
+                mka_f.markers[idx - 1].action = visualization_msgs::Marker::DELETE;
+            }
         }
         i++;
 
     }
     if(mka.markers.size() > 0) vox_pub_.publish(mka);
+    if(mka_f.markers.size() > 0) fron_pub_.publish(mka_f);
 }
 
 void Ripneon::DebugShow(){

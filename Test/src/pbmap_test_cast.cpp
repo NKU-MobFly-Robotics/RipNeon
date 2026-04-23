@@ -6,7 +6,7 @@
 #include <message_filters/sync_policies/approximate_time.h>
 #include <message_filters/sync_policies/exact_time.h>
 #include <message_filters/time_synchronizer.h>
-#include <glog/logging.h>
+// #include <glog/logging.h>
 #include <RipNeon/ripneon_map.h>
 #include <unistd.h>
 #include <sys/resource.h>

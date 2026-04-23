@@ -240,7 +240,7 @@ private:
     void DebugShow(vector<uint32_t> &blks, vector<uint16_t> &vs);
 
     ros::NodeHandle nh_, nh_private_;
-    ros::Publisher vox_pub_, pts_pub_, debug_pub_, stat_pub_;
+    ros::Publisher vox_pub_, fron_pub_, pts_pub_, debug_pub_, stat_pub_;
     ros::Timer vis_timer_, stat_timer_;
 
 

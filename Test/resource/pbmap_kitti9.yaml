@@ -1,8 +1,8 @@
 ### visualization
-PointBlock/show_freq: 0.00001
+PointBlock/show_freq: 3
 PointBlock/show_voxel: true
 PointBlock/show_pts: false
-PointBlock/show_frontier: false
+PointBlock/show_frontier: true
 
 ### mapping data
 PointBlock/minX: -119.0
@@ -18,33 +18,18 @@ PointBlock/blockY: 20
 PointBlock/blockZ: 20
 
 
-# PointBlock/LocalBlockNumX: 19 
-# PointBlock/LocalBlockNumY: 19
+
+# PointBlock/LocalBlockNumX: 33 
+# PointBlock/LocalBlockNumY: 33
 # PointBlock/LocalBlockNumZ: 5
 # PointBlock/sensor_max_range: 80.0
 
-# PointBlock/LocalBlockNumX: 35 
-# PointBlock/LocalBlockNumY: 35
-# PointBlock/LocalBlockNumZ: 9
-# PointBlock/sensor_max_range: 80.0
-
-# PointBlock/LocalBlockNumX: 67 
-# PointBlock/LocalBlockNumY: 67
-# PointBlock/LocalBlockNumZ: 15
-# PointBlock/sensor_max_range: 80.0
 
 
-PointBlock/LocalBlockNumX: 33 
-PointBlock/LocalBlockNumY: 33
+PointBlock/LocalBlockNumX: 17 
+PointBlock/LocalBlockNumY: 17
 PointBlock/LocalBlockNumZ: 5
-PointBlock/sensor_max_range: 80.0
-
-
-
-# PointBlock/LocalBlockNumX: 17 
-# PointBlock/LocalBlockNumY: 17
-# PointBlock/LocalBlockNumZ: 5
-# PointBlock/sensor_max_range: 40.0
+PointBlock/sensor_max_range: 40.0
 
 # PointBlock/LocalBlockNumX: 9 
 # PointBlock/LocalBlockNumY: 9
@@ -91,12 +76,12 @@ PointBlock/Dpsi: 0.01
 
 ### statistic
 PointBlock/statistic_v: true
-Exp/maxX: 0.0
-Exp/maxY: 0.0
-Exp/maxZ: 0.0
-Exp/minX: 0.0
-Exp/minY: 0.0
-Exp/minZ: 0.0
+Exp/maxX: 5000.0
+Exp/maxY: 5000.0
+Exp/maxZ: 5000.0
+Exp/minX: -5000.0
+Exp/minY: -5000.0
+Exp/minZ: -5000.0
 
 Computation/dir: /home/charliedog/data/Mapping/MyLife/new
 Computation/data_num: 0
