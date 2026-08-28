@@ -104,6 +104,32 @@ source ~/catkin_ws/devel/setup.bash
 
 ## Quick Start
 
+### Required: Configure the read/write directory first
+
+> [!WARNING]
+> **Do not launch RIPNEON before completing this step.** Every example requires
+> an existing, writable directory for block-map storage. If `PointBlock/Path`
+> is invalid or its parent directory does not exist, map files cannot be saved.
+
+Create the storage directory:
+
+```bash
+mkdir -p ~/ripneon_maps
+```
+
+Then open the YAML file used by your launch file under
+[`Test/resource`](Test/resource) and set `PointBlock/Path` to the directory's
+**absolute path**. For example, sequence 01 uses
+`Test/resource/pbmap_kitti01.yaml`:
+
+```yaml
+PointBlock/Path: /home/<user>/ripneon_maps
+```
+
+Replace `<user>` with your Linux username. Do not use `~` in the YAML value
+because it is not expanded. RIPNEON creates a timestamped run subdirectory, but
+it does not create the parent directory specified by `PointBlock/Path`.
+
 ### Download the example bags
 
 > **Note:** The KITTI rosbag files are currently being uploaded and may not yet
