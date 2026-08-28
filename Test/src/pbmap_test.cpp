@@ -35,6 +35,7 @@ void PclOdomCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
         first_msg = false;
         ts_ = odom->header.stamp.toSec();
     }
+    cout<<"hieght"<<pcl->height<<"pcl weid:"<<pcl->width<<endl;
 
     double trcost = ros::WallTime::now().toSec();
     BPM_->SetMsgTime(odom->header.stamp.toSec() - ts_);
@@ -96,6 +97,7 @@ void PclPoseCallback(const sensor_msgs::PointCloud2ConstPtr& pcl,
         first_msg = false;
         ts_ = pose->header.stamp.toSec();
     }
+    cout<<"hieght"<<pcl->height<<"pcl weid:"<<pcl->width<<endl;
 
     double trcost = ros::WallTime::now().toSec();
     BPM_->SetMsgTime(pose->header.stamp.toSec() - ts_);
