@@ -10,7 +10,7 @@ void Ripneon::SaveData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     string p = map_path_ + "/" + to_string(bid);
 
     int voxel_num = block_size_(0) * block_size_(1) * block_size_(2);
-    int data_size = ceil(voxel_num / 4);
+    int data_size = ceil(double(voxel_num) / 4.0);
     uint8_t data[data_size];
     uint8_t data_seg[4]; //00 : unknown; 01: free; 10: occ; 11: frontier;
 
@@ -71,7 +71,7 @@ void Ripneon::ReadData(const uint32_t &bid, shared_ptr<PV_Block> &GB){
     float loggodds_init = thr_min_ - 100.0f;
     GB->Reset(voxel_num, loggodds_init);
     GB->id_ = bid;
-    int data_size = ceil(voxel_num / 4);
+    int data_size = ceil(double(voxel_num) / 4.0);
     uint8_t data[data_size];
     std::ifstream infile(p.c_str(), ios::binary);
     if(!infile.is_open()){ // not exist, use unknown 
@@ -121,7 +121,7 @@ void Ripneon::SaveDataThread(){
     int voxel_num = block_size_(0) * block_size_(1) * block_size_(2);
     vox_io_mutex_.unlock();
 
-    int data_size = ceil(voxel_num / 4);
+    int data_size = ceil(double(voxel_num) / 4.0);
     uint8_t data[data_size];
     uint8_t data_seg[4]; //00 : unknown; 01: free; 10: occ; 11: frontier;
     int id, lid;
@@ -210,7 +210,7 @@ void Ripneon::ReadDataThread(){
     vox_io_mutex_.unlock();
     Eigen::Vector3i bid3;
 
-    int data_size = ceil(voxel_num / 4);
+    int data_size = ceil(double(voxel_num) / 4.0);
     uint8_t data[data_size];
     uint8_t data_seg[4];
     while(1){
